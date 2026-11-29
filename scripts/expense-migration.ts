@@ -1,0 +1,61 @@
+import {readFile,writeFile,realpath,stat} from 'node:fs/promises';
+import {resolve,dirname,relative} from 'node:path';
+import {execFile} from 'node:child_process';
+import {createHash} from 'node:crypto';
+import {parseExpenseSource} from '../src/lib/migration/expense-source';
+const hash=(s:string)=>createHash('sha256').update(s).digest('hex');
+const sqlString=(s:string)=>"'"+s.replaceAll("'","''")+"'";
+const args=process.argv.slice(2);const mode=args[0]?.startsWith('--')?'dry-run':args.shift()||'dry-run';
+const opts:Record<string,string>={};
+for(let i=0;i<args.length;i+=2){if(!args[i]?.startsWith('--')||!args[i+1]||Object.hasOwn(opts,args[i]))throw Error('ARGS');opts[args[i]]=args[i+1];}
+async function query(sql:string){
+ const raw=process.env.DXT_LEGACY_DATABASE_URL;if(!raw)throw Error('LOCAL_DB_REQUIRED');
+ const u=new URL(raw);if(!['postgres:','postgresql:'].includes(u.protocol)||!['localhost','127.0.0.1','[::1]'].includes(u.hostname)||!/^\/dxt_legacy_[a-z0-9_]+$/.test(u.pathname)||u.search||u.hash)throw Error('REMOTE_OR_NONTEST_DATABASE_BLOCKED');
+ const inherited=Object.fromEntries(Object.entries(process.env).filter(([key])=>!key.startsWith('PG')));
+ const host=u.hostname==='localhost'?'127.0.0.1':u.hostname.replace(/^\[|\]$/g,'');
+ const env={...inherited,NODE_ENV:process.env.NODE_ENV,PGHOST:host,PGHOSTADDR:host,PGPORT:u.port||'5432',PGDATABASE:u.pathname.slice(1),PGUSER:decodeURIComponent(u.username)||'postgres',PGPASSWORD:decodeURIComponent(u.password),PGSSLMODE:'disable',PGOPTIONS:'-c statement_timeout=60000 -c lock_timeout=5000'};
+ const bin=process.env.DXT_PSQL||'psql';
+ // SQL stays in stdin, never shell interpolation or process argument payloads.
+ return new Promise<string>((accept,reject)=>{const child=execFile(bin,['-w','-X','-A','-t','-v','ON_ERROR_STOP=1'],{env,maxBuffer:8*1024*1024},(err,out)=>err?reject(Error('DATABASE_OPERATION_FAILED')):accept(out.trim()));child.stdin?.end(sql);});
+}
+async function checkedQuery(sql:string){
+ const marker=await query("select coalesce(shobj_description(oid,'pg_database'),'') from pg_database where datname=current_database();");
+ if(marker!=='DXT_DISPOSABLE_LEGACY_TEST_ONLY')throw Error('DISPOSABLE_MARKER_REQUIRED');return query(sql);
+}
+async function prepareReport(){
+ const path=opts['--out'];if(!path)throw Error('OUT_REQUIRED');
+ const root=await realpath(resolve(__dirname,'..')),parent=await realpath(dirname(resolve(path))),r=relative(root,parent);
+ if(!r.startsWith('..')&&!r.startsWith('/'))throw Error('REPORT_MUST_BE_OUTSIDE_REPOSITORY');
+ await writeFile(path,'',{flag:'wx',mode:0o600});
+}
+async function report(value:unknown){
+ await writeFile(opts['--out'],JSON.stringify(value,null,2)+'\n',{mode:0o600});
+}
+async function main(){
+ if(!['validate','dry-run','apply','verify','rollback'].includes(mode))throw Error('MODE');
+ await prepareReport();
+ const batch=opts['--batch'];if(batch&&!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(batch))throw Error('BATCH_UUID');
+ if(mode==='verify'||mode==='rollback'){
+  if(!batch)throw Error('BATCH_REQUIRED');
+  if(mode==='rollback'&&opts['--confirm-batch']!==batch)throw Error('ROLLBACK_CONFIRMATION_REQUIRED');
+  const result=mode==='verify'?await checkedQuery(`select jsonb_build_object('id',id,'rolled_back',rolled_back_at is not null,'matches',case when rolled_back_at is null then target_snapshot=public.expense_migration_snapshot(id) else not exists(select 1 from expense_claim c where c.migration_batch_id=b.id) end,'expectedRows',jsonb_array_length(manifest)) from expense_migration_batch b where id=${sqlString(batch)}::uuid;`):await checkedQuery(`select to_jsonb(public.rollback_expense_migration(${sqlString(batch)}::uuid));`);
+  if(!result)throw Error('UNKNOWN_BATCH');await report(JSON.parse(result));process.stdout.write(mode+' completed; private report written.\n');return;
+ }
+ if(!opts['--source']||(await stat(opts['--source'])).size>20*1024*1024)throw Error('SOURCE_LIMIT');
+ let master:{id:string;name:string}[]=[];
+ if(process.env.DXT_LEGACY_DATABASE_URL)master=JSON.parse(await checkedQuery("select coalesce(jsonb_agg(jsonb_build_object('id',id,'name',name) order by id),'[]') from employee;"));
+ else if(opts['--master'])master=JSON.parse(await readFile(opts['--master'],'utf8'));
+ const projects:{id:string;name:string}[]=process.env.DXT_LEGACY_DATABASE_URL?JSON.parse(await checkedQuery("select coalesce(jsonb_agg(jsonb_build_object('id',id,'name',name) order by id),'[]') from project;")):opts['--projects']?JSON.parse(await readFile(opts['--projects'],'utf8')):[];
+ const parsed=await parseExpenseSource(await readFile(opts['--source']),master,projects);
+ const records=parsed.records.filter(r=>r.disposition==='READY').map(r=>({employee_id:r.employeeId,month:r.analysisMonth?.slice(0,7)+'-01',amount:r.targetAmount,original_amount:r.originalAmount,usage_date:r.usageDate,date_precision:r.datePrecision,original_date:r.originalDate,expense_type:r.purpose,merchant:r.merchant,description:r.description,account_category:r.originalAccountCategory,original_account:r.originalAccountCategory,project_id:r.projectId,notes:r.maskedNotes,source_hash:r.sourceHash,original_evidence:r.evidenceType,original_payment_method:r.paymentMethod,source_key:r.sourceRecordKey,source_file:r.sourceFile,source_sheet:r.sourceSheet,source_row:r.sourceRow,reasons:r.reviewReasons,vehicles:parsed.vehicles.filter(v=>v.linkedRecordKey===r.sourceRecordKey)}));
+ const planHash=hash(JSON.stringify({sourceHash:parsed.sourceHash,records}));
+ let conflicts:unknown[]=[];
+ if(process.env.DXT_LEGACY_DATABASE_URL)conflicts=JSON.parse(await checkedQuery(`select coalesce(jsonb_agg(jsonb_build_object('employee_id',employee_id,'month',usage_month,'claim_id',id)),'[]') from expense_claim where (employee_id,usage_month) in(select (r->>'employee_id')::uuid,(r->>'month')::date from jsonb_array_elements(${sqlString(JSON.stringify(records))}::jsonb) r) and migration_batch_id is distinct from ${batch?sqlString(batch)+'::uuid':'null::uuid'};`));
+ const result={mode,planHash,...parsed,target:{count:records.length,records,conflicts},applyExecuted:false};
+ if(mode==='apply'){
+  if(!batch||opts['--approve-plan']!==planHash||!opts['--reason']||!process.env.DXT_LEGACY_DATABASE_URL||!records.length||conflicts.length)throw Error('APPROVED_RESOLVED_PLAN_REQUIRED');
+  await checkedQuery(`select public.apply_expense_migration(${sqlString(batch)}::uuid,${sqlString(parsed.sourceHash)},${sqlString(planHash)},${sqlString(opts['--reason'])},${sqlString(JSON.stringify(records))}::jsonb);`);result.applyExecuted=true;
+ }
+ await report(result);process.stdout.write(JSON.stringify({mode,planHash,sourceRows:parsed.records.length,readyRows:records.length,conflicts:conflicts.length,applyExecuted:result.applyExecuted})+'\n');
+}
+main().catch(()=>{process.stderr.write('Migration stopped. Check local disposable target, explicit approval, source/master mapping and a new private report path. No source payloads are logged. Inspect target with verify before retrying.\n');process.exitCode=1;});
