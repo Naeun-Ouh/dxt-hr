@@ -49,7 +49,14 @@ await db.exec(`insert into public.expense_claim(id,employee_id,usage_month,statu
 await seedPerformance(db);
 const files=new Map<string,Buffer>([[`${claimId}/${receiptId}`,Buffer.from('%PDF-1.4 own')],[`${otherClaimId}/${otherReceiptId}`,Buffer.from('%PDF-1.4 other')]]);
 files.set(`${offboardingId}/${documentId}`,Buffer.from(letter));
+
+await db.exec(readFileSync('supabase/migrations/20261129121938_legacy_expense_archive.sql','utf8'));
+await db.exec(readFileSync('supabase/migrations/20261130013859_legacy_expense_batches.sql','utf8'));
+const {legacyRecord,legacyBatch}=await import('../legacy-expense-fixture');
+// Keep the fixed performance dataset unchanged; legacy integration has its own full-browser fixture.
+if(process.env.DXT_PERF_HARNESS!=='1')await db.query('select apply_expense_migration($1,$2,$3,$4,$5)',[legacyBatch,'c'.repeat(64),'d'.repeat(64),'TEST disposable fixture',JSON.stringify([legacyRecord,{...legacyRecord,source_key:'e'.repeat(64),source_row:4,amount:'0',original_amount:'0'},{...legacyRecord,source_key:'f'.repeat(64),source_row:5,amount:'1235',original_amount:'1234.500000000000000001',rounding_policy:'HALF_UP'},{...legacyRecord,employee_id:'10000000-0000-4000-8000-000000000002',source_key:'b'.repeat(64),source_row:3}])]);
 const tables: Record<string,string[]> = {
+ expense_migration_batch:'id,source_hash,plan_hash,reason,applied_at,rolled_back_at,manifest,target_snapshot'.split(','),
  leave_carryover_case:CARRYOVER_COLUMNS.split(','),leave_carryover_evidence:CARRYOVER_EVIDENCE.split(','),leave_carryover_review_event:CARRYOVER_REVIEW.split(','),
  employee_hr_document:[...HR_DOCUMENT_COLUMNS.split(','),'storage_path','ready'],
  hr_certificate:CERTIFICATE_COLUMNS.split(','),hr_certificate_setting:['singleton','address','registration_number'],
