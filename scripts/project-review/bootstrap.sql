@@ -58,6 +58,8 @@ create table auth.sessions(id uuid primary key,user_id uuid references auth.user
 \ir ../../supabase/migrations/20261126024427_expense_route_presets.sql
 \ir ../../supabase/migrations/20261126030449_contract_due_dates_after_routes.sql
 \ir ../../supabase/migrations/20261126045159_leave_benefit_review_apply.sql
+\ir ../../supabase/migrations/20261129121938_legacy_expense_archive.sql
+\ir ../../supabase/migrations/20261130013859_legacy_expense_batches.sql
 \ir ../../supabase/migrations/20261130023630_project_career_access.sql
 \ir ../../supabase/migrations/20261130023712_independent_career_profiles.sql
 \ir ../../supabase/migrations/20261130023814_project_commercial_workspace.sql

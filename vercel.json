@@ -1,1 +1,7 @@
-{}
+{
+  "git": {
+    "deploymentEnabled": {
+      "codex/integrate-62-64": false
+    }
+  }
+}

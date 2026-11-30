@@ -109,3 +109,8 @@ export async function ownRoutePresets(){
  if(!self)throw new Error('직원 계정 연결이 필요합니다.');
  return expenseRows<import('./routes').RoutePreset>('expense_route_preset','id,employee_id,origin,destination,alias,fuel_amount,toll_amount,active,version',{employee_id:self});
 }
+
+export async function expenseMigrationBatches(){
+ await requireCapability('EXPENSE_MANAGE');
+ return expenseRows<{id:string;source_hash:string;applied_at:string;rolled_back_at:string|null;reason:string}>('expense_migration_batch','id,source_hash,applied_at,rolled_back_at,reason');
+}
