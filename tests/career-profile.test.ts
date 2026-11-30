@@ -36,3 +36,20 @@ test('career own RLS, explicit grants only, forged identities and admin edits de
  await assert.rejects(db.transaction(async tx=>{await tx.exec('set local role anon');await tx.query('select save_career_batch($1)',[[]]);}));
 }finally{await db.close();}});
 test('career Excel contains selected profile fields only and elapsed months is explicitly elapsed time',async()=>{assert.equal(elapsedMonths('2020-01-31','2020-02-28'),0);assert.equal(elapsedMonths(null,'2026-01-01'),null);assert.equal(elapsedMonths('invalid','2026-01-01'),null);const buffer=await careerWorkbook([{id:personId,name:'TEST 직원',title:'개발자',hire_date:'2025-01-01'}],[],[],[]);assert.ok(buffer.byteLength>0);const book=new ExcelJS.Workbook();await book.xlsx.load(buffer);assert.deepEqual(book.worksheets.map(s=>s.name),['인력 프로필','선택 프로젝트 경력']);assert.equal(book.getWorksheet('선택 프로젝트 경력')!.rowCount,1);assert.equal(book.getWorksheet('인력 프로필')!.getCell('D2').value,'미확인');});
+
+test('inactive membership and inactive employee deny every own career write even with a linked employee',async()=>{
+ const db=await database();try{
+ for(const disable of ["update app_memberships set status='INACTIVE' where user_id=(select auth_user_id from employee where id='"+personId+"')","update employee set employment_status='INACTIVE' where id='"+personId+"'"]){
+ await db.exec(disable);
+ assert.equal((await asUser(db,'employee',tx=>tx.query<{id:string|null}>('select current_employee_id() id'))).rows[0].id,null);
+ for(const [sql,args] of [
+ ['select save_career($1,$2,1)',[careerId,values]],
+ ['select save_career_batch($1)',[[{id:randomUUID(),version:0,values}]]],
+ ['select save_career_profile($1,0)',[profile]],
+ ['select save_career_workspace($1,0,$2)',[profile,[]]],
+ ['select confirm_career_profile(1)',[]],
+ ] as [string,unknown[]][])await assert.rejects(asUser(db,'employee',tx=>tx.query(sql,args)),{code:'42501'});
+ await db.exec("update app_memberships set status='ACTIVE' where user_id=(select auth_user_id from employee where id='"+personId+"')");
+ }
+ }finally{await db.close();}
+});

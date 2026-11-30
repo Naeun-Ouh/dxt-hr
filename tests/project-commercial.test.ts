@@ -9,7 +9,7 @@ import {contractSummary,validateCommercial,sumAmounts,type ContractRow,type Mont
 import {commercialWorkbook,previewCommercialWorkbook} from '../src/lib/projects/commercial-excel';
 const contract=(patch:Partial<ContractRow>={}):ContractRow=>({id:randomUUID(),version:0,title:'합성 계약',contract_date:'2026-11-30',amount:'100.25',currency:'KRW',vat:'EXCLUDED',verification:'VERIFIED',reference:'합성 확인 근거',...patch});
 const month=(patch:Partial<MonthRow>={}):MonthRow=>({id:randomUUID(),version:0,assignment_id:assignmentId,month:'2026-06-01',mm:'0.125',amount:null,currency:null,vat:'UNKNOWN',reference:null,...patch});
-async function dbFixture(){const db=await projectDatabase();await db.exec(`create schema storage;create table storage.buckets(id text primary key,name text,public boolean,file_size_limit bigint,allowed_mime_types text[]);create table storage.objects(id uuid primary key default gen_random_uuid(),bucket_id text references storage.buckets(id),name text);alter table storage.objects enable row level security;grant usage on schema storage to authenticated,anon;grant select,insert,update,delete on storage.objects to authenticated,anon;`);for(const path of ['20261130023630_project_career_access.sql','20261130023814_project_commercial_workspace.sql'])await db.exec(readFileSync('supabase/migrations/'+path,'utf8'));return db;}
+async function dbFixture(){const db=await projectDatabase();await db.exec(`create schema storage;create table storage.buckets(id text primary key,name text,public boolean,file_size_limit bigint,allowed_mime_types text[]);create table storage.objects(id uuid primary key default gen_random_uuid(),bucket_id text references storage.buckets(id),name text,metadata jsonb);alter table storage.objects enable row level security;grant usage on schema storage to authenticated,anon;grant select,insert,update,delete on storage.objects to authenticated,anon;`);for(const path of ['20261130023630_project_career_access.sql','20261130023814_project_commercial_workspace.sql','20261130031901_project_document_verified_finalize.sql'])await db.exec(readFileSync('supabase/migrations/'+path,'utf8'));return db;}
 test('commercial nullable values, exact sums and year grouping never infer revenue or combine currency/VAT',()=>{
  assert.equal(sumAmounts(['0.1','0.2',null,'999999999999.99']),'1000000000000.29');
  const rows=[contract({project_id:projectId}),contract({project_id:projectId,currency:'USD'}),contract({project_id:secondProjectId,vat:'INCLUDED'}),contract({project_id:projectId,verification:'HISTORICAL'}),contract({contract_date:null}),contract({contract_date:'2025-11-30'})];
@@ -52,7 +52,21 @@ test('bulk commercial writes atomic and version checked, retain snapshots/histor
 });
 test('document versions immutable and ready only after upload; replay creates no duplicate events',async()=>{
  const db=await dbFixture();try{const c=contract();await asUser(db,'ceo',tx=>tx.query('select save_project_commercial($1,$2,$3)',[projectId,JSON.stringify([c]),'[]']));
- const ids=[randomUUID(),randomUUID()];for(const id of ids){await asUser(db,'ceo',tx=>tx.query("select reserve_project_document($1,$2,'test.pdf','application/pdf',12,$3)",[id,c.id,'a'.repeat(64)]));await assert.rejects(asUser(db,'ceo',tx=>tx.query('select finish_project_document($1)',[id])));await db.query("insert into storage.objects(bucket_id,name) values('project-contract-documents',$1)",[`${c.id}/${id}`]);await asUser(db,'ceo',tx=>tx.query('select finish_project_document($1)',[id]));await asUser(db,'ceo',tx=>tx.query('select finish_project_document($1)',[id]));}
+ const finish=(id:string,hash='a'.repeat(64),size=12,mime='application/pdf')=>db.transaction(async tx=>{await tx.exec('set local role service_role');return tx.query('select finish_project_document($1,$2,$3,$4)',[id,hash,size,mime]);});
+ const ids=[randomUUID(),randomUUID()];for(const id of ids){
+ await asUser(db,'ceo',tx=>tx.query("select reserve_project_document($1,$2,'test.pdf','application/pdf',12,$3)",[id,c.id,'a'.repeat(64)]));
+ for(const user of ['ceo','admin','employee','inactive'])await assert.rejects(asUser(db,user,tx=>tx.query('select finish_project_document($1,$2,12,$3)',[id,'a'.repeat(64),'application/pdf'])),{code:'42501'});
+ await assert.rejects(asUser(db,'ceo',tx=>tx.query('select finish_project_document($1)',[id])),{code:'42883'});
+ await assert.rejects(finish(id));
+ await db.query("insert into storage.objects(bucket_id,name,metadata) values('project-contract-documents',$1,$2)",[`${c.id}/${id}`,{size:13,mimetype:'application/pdf'}]);
+ await assert.rejects(finish(id));
+ await db.query("update storage.objects set metadata=$2 where name=$1",[`${c.id}/${id}`,{size:12,mimetype:'image/png'}]);await assert.rejects(finish(id));
+ await db.query("update storage.objects set metadata=$2 where name=$1",[`${c.id}/${id}`,{size:12,mimetype:'application/pdf'}]);
+ await assert.rejects(finish(id,'b'.repeat(64)));await assert.rejects(finish(id,undefined,13));await assert.rejects(finish(id,undefined,12,'image/png'));
+ assert.equal((await db.query<{ready:boolean}>('select ready from project_contract_document where id=$1',[id])).rows[0].ready,false);
+ await finish(id);await finish(id);
+ }
+ assert.equal((await db.query<{v:boolean}>("select has_function_privilege('anon','finish_project_document(uuid,text,integer,text)','execute') v")).rows[0].v,false);
  assert.deepEqual((await db.query<{version:number}>('select version from project_contract_document order by version')).rows.map(d=>d.version),[1,2]);assert.equal((await db.query("select * from project_commercial_event where action='DOCUMENT_READY'")).rows.length,2);
  await assert.rejects(asUser(db,'ceo',tx=>tx.query("update project_contract_document set sha256=$1 where id=$2",['b'.repeat(64),ids[0]])));
  await assert.rejects(asUser(db,'ceo',tx=>tx.query("select reserve_project_document($1,$2,'test.pdf','application/pdf',4194305,$3)",[randomUUID(),c.id,'a'.repeat(64)])));

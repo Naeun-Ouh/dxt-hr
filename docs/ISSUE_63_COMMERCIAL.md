@@ -68,3 +68,31 @@ remain unconfirmed. This slice only stores explicit entered facts and retained r
 it does not calculate/import real financials, approve contracts, recognize revenue,
 create payroll or silently reconstruct unknown history. No source template was invented
 for historical imports; the application input template is explicitly synthetic schema.
+
+### PR #64 integrity review
+
+`finish_project_document(uuid)` is removed by additive migration `20261130031901`.
+The replacement is service-only and compares verified SHA-256/size/MIME with the
+reservation and Storage metadata under the existing row lock. The authenticated
+CEO still reserves/uploads via the authorized server action; the server re-reads
+stored bytes with `readProjectObject` and reuses HR `validateDocument` before
+finalizing. Ready replay remains idempotent and the audit actor is the original
+uploader. No new library or public object access is introduced.
+
+Focused synthetic checks: `project-document-integrity`, `project-commercial`,
+`career-profile`, `project-access`, `carryover-project-privacy` tests and commercial/
+career browser scenarios. Real PostgreSQL 17.6 role checks are reproducible with
+`DXT_PG_BIN=/path/to/postgres/bin sh scripts/project-review/disposable.sh /new/report/path`.
+The runner only creates a fresh marked loopback cluster, tests synthetic rows in a
+rolled-back transaction, and stops it. It never accepts a hosted database URL.
+It validates inactive membership/employee career denial, existing project/assignment
+mutation RPC negatives, carryover projections, service-only finalize and replay.
+Hosted Auth/Storage and actual source mapping are separate release checks.
+
+PR #62 HEAD `f7ce75b38a09bcfbe389f1bd47412f032b61da4f`: bounded overlap review covers
+only `src/lib/expenses/data.ts` and `tests/e2e/mock-supabase.ts`. The expense batch
+reader remains EXPENSE_MANAGE-gated alongside the own-project catalog. Project
+fixture table declarations were placed next to existing project tables to avoid
+an adjacent insertion conflict with legacy-expense fixtures. Three-way content
+integration is clean with both sets retained; no branches were merged or real
+imports run. Final combined-runtime CI remains required when #62 is integrated.

@@ -24,6 +24,8 @@ test('CEO commercial grid pastes exact inputs, previews Excel, stores versioned 
  await page.getByRole('button',{name:'보관 해제',exact:true}).click();await expect(page.getByRole('button',{name:'+ 계약 추가'})).toBeVisible();
  await page.goto('/admin/projects?year=2026');await expect(page.getByRole('heading',{name:'2026년 계약 현황'})).toBeVisible();await expect(page.getByRole('cell',{name:'123456.78',exact:true})).toBeVisible();await page.screenshot({path:'docs/screenshots/issue63-project-summary.png',fullPage:true});
  const docId=privatePath!.split('/').at(-1);const record=await context.request.get(`http://localhost:54329/rest/v1/project_contract_document?select=storage_path&id=eq.${docId}`,{headers:{Authorization:'Bearer '+tokenFor('ceo')}});const [doc]=await record.json();
+ for(const user of ['ceo','admin','employee']){const headers={Authorization:'Bearer '+tokenFor(user)};expect((await context.request.post('http://localhost:54329/rest/v1/rpc/finish_project_document',{headers,data:{p_id:docId,p_sha256:'a'.repeat(64),p_size:bytes.length,p_mime:'application/pdf'}})).ok()).toBeFalsy();}
+
  await loginAs(context,'admin');expect((await context.request.get(privatePath!)).status()).toBe(404);for(const user of ['employee','admin','leader'])expect((await context.request.get('http://localhost:54329/storage/v1/object/authenticated/project-contract-documents/'+doc.storage_path,{headers:{Authorization:'Bearer '+tokenFor(user)}})).status()).toBe(403);
 });
 test('all nonCEO roles denied commercial export, import preview, document download and session-switched save',async({page,context})=>{
