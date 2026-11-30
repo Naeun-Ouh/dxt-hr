@@ -1,0 +1,9 @@
+.review table { width: 100%; }
+.review caption { text-align: left; padding: 10px 12px; font-weight: 600; }
+.review td { vertical-align: top; }
+.review td p { margin: 4px 0; }
+.review details { min-width: 120px; max-width: 360px; overflow-wrap: anywhere; white-space: normal; }
+.review summary { cursor: pointer; color: var(--color-primary, #4f46e5); }
+.review dl { margin: 8px 0; padding: 8px; background: var(--color-bg-subtle, #f8fafc); }
+.review dl > div { display: grid; grid-template-columns: 100px 1fr; gap: 8px; }
+.review dd { margin: 0; }

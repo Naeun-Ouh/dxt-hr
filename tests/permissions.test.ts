@@ -21,7 +21,7 @@ test("all 128 role combinations are additive with private HR inherited only from
 });
 test("specialist roles do not acquire unrelated operational or secret access", () => {
   const expected: Partial<Record<Role, string[]>> = {
-    TEAM_LEADER: ["/projects/team", "/leave/approvals"],
+    TEAM_LEADER: ["/leave/approvals"],
     DIVISION_HEAD: [], EXPENSE_ADMIN: ["/admin/expenses"],
     IT_ADMIN: ["/admin/assets", "/admin/windows-licenses", "/admin/accounts"],
   };
@@ -65,15 +65,17 @@ test("invalid and inactive membership records fail closed", () => {
   for (const bad of [null, {}, { ...valid, status: "INACTIVE" }, { ...valid, roles: [] }, { ...valid, roles: ["OWNER"] }, { ...valid, capabilities: ["ALL"] }, { ...valid, display_name: " " }]) assert.equal(parseMembership("id", bad), null);
 });
 
-test('career read adds only bounded team-leader scope, including additive roles',async()=>{
+test('career reads require self or explicit independent grant',async()=>{
  const {canReadCareerFor}=await import('../src/lib/projects/access');
  const self={id:'a',department_id:'team'},peer={id:'b',department_id:'team'},outside={id:'c',department_id:'other'};
  for(const role of ROLES) {
   assert(canReadCareerFor(person(role),self,self));
-  assert.equal(canReadCareerFor(person(role),self,peer),role==='TEAM_LEADER');
+  assert.equal(canReadCareerFor(person(role),self,peer),false);
   assert.equal(canReadCareerFor(person(role),self,outside),false);
   assert.equal(canReadCareerFor(person(role),undefined,peer),false);
  }
- assert(canReadCareerFor(person('TEAM_LEADER','IT_ADMIN'),self,peer));
+ assert(!canReadCareerFor(person('TEAM_LEADER','IT_ADMIN'),self,peer));
+ assert(canReadCareerFor({...person('ADMIN'),grants:['CAREER_PROFILE_READ']},self,peer));
+ assert(!canReadCareerFor({...person('ADMIN'),grants:['PRIVATE_HR_ACCESS']},self,peer));
  assert(!canReadCareerFor(person('TEAM_LEADER'),{...self,department_id:null},{...peer,department_id:null}));
 });

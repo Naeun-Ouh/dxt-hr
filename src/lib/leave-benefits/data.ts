@@ -9,8 +9,8 @@ export async function benefitData(){
  const [people,work,cases,operations,reversals]=await Promise.all([
   readRows<{id:string;name:string}>('employee','id,name'),
   readRows<{id:string;employee_id:string;work_date:string;indicative_days:number;version:number}>('weekend_work','id,employee_id,work_date,indicative_days,version',{status:'APPROVED'}),
-  readRows<{id:string;employee_id:string;year:number}>('leave_carryover_case','id,employee_id,year',{state:'CONFIRMED'}),
-  readRows<BenefitOperation>('leave_benefit_operation','id,employee_id,kind,to_source,days,reason,occurred_at,plan'),
+  leaveRpc<{id:string;employee_id:string;year:number;state:string}[]>('carryover_cases',{p_manage:true}).then(rows=>rows.filter(c=>c.state==='CONFIRMED')),
+  leaveRpc<BenefitOperation[]>('leave_benefit_operations'),
   readRows<{operation_id:string}>('leave_benefit_reversal','operation_id',{},'operation_id'),
  ]);
  const names=Object.fromEntries(people.map(p=>[p.id,p.name]));

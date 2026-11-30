@@ -9,13 +9,13 @@ const employee:Workspace[]=[
  {id:'people',label:'조직 / 직원',icon:'Users2',links:[link('/people','직원 찾기'),link('/organization','조직도')]},
  {id:'leave',label:'휴가',icon:'CalendarCheck',links:[link('/leave','휴가 현황'),link('/leave/request','휴가 신청'),link('/leave/requests','신청 내역'),link('/leave/team-calendar','팀 캘린더'),link('/leave/weekend-work','주말근무'),link('/leave/carryover','이월 검토')]},
  {id:'expenses',label:'경비',icon:'CreditCard',links:[link('/expenses','월별 경비'),link('/expenses/upload','Excel 가져오기'),link('/expenses/new','개별 등록')]},
- {id:'projects',label:'나의 프로젝트',icon:'FolderLock',links:[link('/projects/me','내 프로젝트'),link('/career','커리어')],prefixes:['/projects/assignments']},
+ {id:'projects',label:'내 커리어',icon:'FolderLock',links:[link('/career','커리어')]},
  {id:'certificates',label:'증명서 발급',icon:'FolderLock',links:[link('/certificates/me','신청 / 발급 내역')]},
  {id:'contracts',label:'계약',icon:'FolderLock',links:[link('/contracts/me','내 계약')]},
  {id:'assets',label:'자산',icon:'Laptop',links:[link('/assets/me','내 장비 / 인계 / 이력')]},
 ];
 const admin:Workspace[]=[
- {id:'employees',label:'직원관리',icon:'UserCog',links:[link('/admin/employees','직원 현황'),link('/admin/lifecycle','입퇴사 업무'),link('/admin/onboarding','온보딩'),link('/admin/offboarding','퇴사 관리')]},
+ {id:'employees',label:'직원관리',icon:'UserCog',links:[link('/admin/employees','직원 현황'),link('/admin/career','커리어 조회'),link('/admin/lifecycle','입퇴사 업무'),link('/admin/onboarding','온보딩'),link('/admin/offboarding','퇴사 관리')]},
  {id:'organization',label:'조직관리',icon:'ChartNetwork',links:[link('/organization?workspace=admin','조직 관리','EMPLOYEE_MANAGE')]},
  {id:'leave-admin',label:'휴가관리',icon:'CalendarCog',links:[link('/admin/leave','직원별 원장'),link('/admin/leave/simulation','연차 산정 검토'),link('/admin/leave/benefits','대휴 / 이월 지급'),link('/leave/approvals','팀 휴가 승인'),link('/leave/weekend-work/approvals','주말근무 검토'),link('/admin/leave/carryover','이월 검토'),link('/admin/holidays','휴일 관리')]},
  {id:'expense-admin',label:'경비관리',icon:'CreditCard',links:[link('/admin/expenses','월별 경비 관리')]},

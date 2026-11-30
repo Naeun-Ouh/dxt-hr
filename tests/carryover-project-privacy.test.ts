@@ -1,0 +1,57 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {randomUUID} from 'node:crypto';
+import {benefitDatabase} from './leave-benefits-fixture';
+import {asUser,personId} from './domain-fixture';
+import {colleagueId} from './project-fixture';
+
+test('WP0 carryover projections preserve management but never disclose official project evidence to nonCEO',async()=>{
+ const db=await benefitDatabase();try{
+ for(const f of ['20261130023630_project_career_access.sql','20261130024251_carryover_private_project_projection.sql'])await db.exec(readFileSync('supabase/migrations/'+f,'utf8'));
+ await db.exec("create or replace function public.leave_today() returns date language sql stable as $$select date '2026-11-30'$$");
+ const ids:string[]=[];
+ for(const employee of [personId,colleagueId])ids.push((await asUser(db,'admin',tx=>tx.query<{id:string}>("select capture_carryover_evidence($1,2026,'MANUAL_RECONCILIATION','restricted customer original','2027-02-20',0,true) id",[employee]))).rows[0].id);
+ await asUser(db,'admin',tx=>tx.query("select review_carryover_candidate($1,1,'CONFIRMED','restricted customer review')",[ids[0]]));
+ for(const role of ['employee','leader','admin','expense','it']){
+  for(const table of ['leave_carryover_case','leave_carryover_evidence','leave_carryover_review_event','leave_benefit_operation'])assert.equal((await asUser(db,role,tx=>tx.query('select * from '+table))).rows.length,0);
+ }
+ const own=(await asUser(db,'employee',tx=>tx.query<{employee_id:string;project_end:null;use_before_year_end:boolean}>('select * from carryover_cases()'))).rows;
+ assert.equal(own.length,1);assert.equal(own[0].employee_id,personId);assert.equal(own[0].project_end,null);assert.equal(own[0].use_before_year_end,false);
+ const managed=(await asUser(db,'admin',tx=>tx.query<{project_end:null}>('select * from carryover_cases(true)'))).rows;assert.equal(managed.length,2);assert.ok(managed.every(x=>x.project_end===null));
+ assert.deepEqual((await asUser(db,'admin',tx=>tx.query<{snapshot:unknown}>('select snapshot from carryover_evidence()'))).rows.map(x=>x.snapshot),[{as_of:'2026-11-30'},{as_of:'2026-11-30'}]);
+ assert.equal((await asUser(db,'admin',tx=>tx.query<{note:string}>('select note from carryover_reviews()'))).rows[0].note,'');
+ for(const role of ['employee','leader','expense','it'])for(const fn of ['carryover_cases(true)','carryover_evidence()','carryover_reviews()','leave_benefit_operations()'])await assert.rejects(()=>asUser(db,role,tx=>tx.query('select * from '+fn)));
+ assert.equal((await asUser(db,'ceo',tx=>tx.query('select * from leave_carryover_case'))).rows.length,2);
+ assert.match(JSON.stringify((await asUser(db,'ceo',tx=>tx.query('select * from carryover_evidence()'))).rows),/restricted customer original/);
+ // Existing historical plan stays immutable internally while manager receives only safe evidence.
+ const source=(await db.query<{id:string}>('select id from leave_source where employee_id=$1 limit 1',[personId])).rows[0].id;
+ await db.query("insert into leave_benefit_operation(id,employee_id,kind,case_id,from_source,to_source,days,plan,reason,actor_id) values($1,$2,'CARRYOVER',$3,$4,$4,1,$5,'restricted customer reason',(select user_id from app_memberships limit 1))",[randomUUID(),personId,ids[0],source,JSON.stringify({year:2027,details:{project_end:'2027-02-20',case_version:2}})]);
+ const safe=(await asUser(db,'admin',tx=>tx.query<{plan:{details:Record<string,unknown>};reason:string}>('select * from leave_benefit_operations()'))).rows[0];assert.deepEqual(safe.plan.details,{case_version:2});assert.equal(safe.reason,'');
+ assert.match(JSON.stringify((await db.query('select plan from leave_benefit_operation')).rows),/2027-02-20/);
+ const definition=(await db.query<{d:string}>("select pg_get_functiondef('preview_leave_benefit(text,uuid,uuid)'::regprocedure) d")).rows[0].d;assert.doesNotMatch(definition,/'project_end',c.project_end/);
+ for(const fn of ['carryover_cases(boolean)','carryover_evidence()','carryover_reviews()','leave_benefit_operations()'])assert.equal((await db.query<{v:boolean}>("select has_function_privilege('anon',$1,'execute') v",[fn])).rows[0].v,false);
+ }finally{await db.close();}
+});
+
+test('sanitized carryover preview still applies, replays and reverses with unchanged source conservation',async()=>{
+ const db=await benefitDatabase();try{
+ for(const f of ['20261130023630_project_career_access.sql','20261130024251_carryover_private_project_projection.sql'])await db.exec(readFileSync('supabase/migrations/'+f,'utf8'));
+ await db.exec("create or replace function public.leave_today() returns date language sql stable as $$select date '2026-12-01'$$");
+ const id=(await asUser(db,'admin',tx=>tx.query<{id:string}>("select capture_carryover_evidence($1,2026,'MANUAL_RECONCILIATION','Synthetic dated project source','2027-02-28',0,true) id",[personId]))).rows[0].id;
+ await asUser(db,'admin',tx=>tx.query("select review_carryover_candidate($1,1,'CONFIRMED','Synthetic confirmed')",[id]));
+ const source=(await db.query<{id:string}>('select id from leave_source where employee_id=$1 and legacy',[personId])).rows[0].id;
+ const before=(await db.query<{b:string}>('select leave_source_balance($1) b',[source])).rows[0].b;
+ await db.exec("create or replace function public.leave_today() returns date language sql stable as $$select date '2027-01-04'$$");
+ const pending=(await db.query<{id:string;version:number}>("select id,version from leave_request where employee_id=$1 and status='PENDING'",[personId])).rows;
+ await asUser(db,'leader',tx=>tx.query("select review_leave($1,'REJECTED','')",[JSON.stringify(pending)]));
+ const plan=(await asUser(db,'admin',tx=>tx.query<{p:{details:Record<string,unknown>}}>("select preview_leave_benefit('CARRYOVER',$1,$2) p",[id,source]))).rows[0].p;
+ assert.equal(plan.details.project_end,undefined);
+ const operation=randomUUID();const apply=()=>asUser(db,'admin',tx=>tx.query<{s:string}>('select apply_leave_benefit($1,$2,$3,true) s',[operation,JSON.stringify(plan),'Synthetic reconciliation complete']));
+ const target=(await apply()).rows[0].s;assert.equal((await apply()).rows[0].s,target);
+ assert.equal((await db.query<{b:string}>('select leave_source_balance($1) b',[target])).rows[0].b,before);
+ const version=(await db.query<{version:number}>("select version from leave_account where employee_id=$1 and year=2027 and bucket='ANNUAL'",[personId])).rows[0].version;
+ await asUser(db,'admin',tx=>tx.query('select reverse_leave_benefit($1,$2,$3)',[operation,version,'Synthetic paired correction']));
+ assert.equal((await db.query<{b:string}>('select leave_source_balance($1) b',[source])).rows[0].b,before);
+ }finally{await db.close();}
+});

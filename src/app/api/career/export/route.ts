@@ -1,0 +1,21 @@
+import {currentEmployeeId,currentPrincipal} from '@/lib/auth/access';
+import {can} from '@/lib/permissions';
+import {employeeClient} from '@/lib/employees/data';
+import {isUuid} from '@/lib/employees/validation';
+import {careerWorkspace} from '@/lib/career/data';
+import {careerWorkbook} from '@/lib/career/export';
+export async function POST(request:Request){
+ const headers={'Cache-Control':'private, no-store'};
+ const principal=await currentPrincipal();if(!principal||!can(principal,'EMPLOYEE_ACCESS'))return new Response('Forbidden',{status:403,headers});
+ try{
+ if(request.headers.get('origin')!==new URL(request.url).origin)return new Response('Forbidden',{status:403,headers});
+ let bytes='';const reader=request.body?.getReader();if(!reader)return new Response('Invalid selection',{status:400,headers});let length=0;const decoder=new TextDecoder();for(;;){const {done,value}=await reader.read();if(done)break;length+=value.byteLength;if(length>20000){await reader.cancel();return new Response('Too large',{status:413,headers});}bytes+=decoder.decode(value,{stream:true});}bytes+=decoder.decode();
+ let employeeIds:string[],careerIds:string[];
+ try{const form=new URLSearchParams(bytes);employeeIds=JSON.parse(form.get('employee_ids')||'');careerIds=JSON.parse(form.get('career_ids')||'');if(!Array.isArray(employeeIds)||!employeeIds.length||employeeIds.length>50||!Array.isArray(careerIds)||careerIds.length>500||[...employeeIds,...careerIds].some(v=>typeof v!=='string'||!isUuid(v))||new Set(employeeIds).size!==employeeIds.length||new Set(careerIds).size!==careerIds.length)throw new Error();}catch{return new Response('Invalid selection',{status:400,headers});}
+ const self=await currentEmployeeId();if(employeeIds.some(id=>id!==self)){if(!can(principal,'CAREER_PROFILE_READ')||!can(principal,'CAREER_PROFILE_EXPORT'))return new Response('Forbidden',{status:403,headers});}
+ const db=await employeeClient();if(employeeIds.some(id=>id!==self)){const result=await db.rpc('has_app_capability',{requested:'CAREER_PROFILE_EXPORT'});if(result.error||result.data!==true)return new Response('Forbidden',{status:403,headers});}
+ const workspaces=await Promise.all(employeeIds.map(id=>careerWorkspace(id)));const all=workspaces.flatMap(w=>w?.careers||[]);if(careerIds.some(id=>!all.some(c=>c.id===id)))return new Response('Forbidden selection',{status:403,headers});
+ const file=await careerWorkbook(workspaces.flatMap(w=>w?[w.person]:[]),workspaces.flatMap(w=>w?.profile?[w.profile]:[]),all.filter(c=>careerIds.includes(c.id)),workspaces[0]?.projects||[]);
+ return new Response(new Uint8Array(file),{headers:{...headers,'Content-Type':'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet','Content-Disposition':'attachment; filename="DXT_Career.xlsx"'}});
+ }catch{return new Response('Export unavailable',{status:403,headers});}
+}

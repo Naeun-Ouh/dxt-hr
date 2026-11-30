@@ -2,7 +2,7 @@ import { test, expect } from "@playwright/test";
 import { loginAs, cases } from "./fixtures";
 import { ROUTES } from "../../src/lib/routes";
 import {today} from "../../src/lib/expenses/validation";
-const employeePaths = ["/", "/people", "/leave", "/expenses", "/projects/me", "/certificates/me", "/contracts/me", "/assets/me"];
+const employeePaths = ["/", "/people", "/leave", "/expenses", "/career", "/certificates/me", "/contracts/me", "/assets/me"];
 const additions: Record<string, string[]> = {employee:[],leader:[],division:[],expense:[],it:[],combined:[]};
 for (const [name] of Object.entries(additions)) {
   test(`${name}: exact rendered navigation, assets and screenshot`, async ({ page, context }) => {
@@ -44,7 +44,8 @@ test("specialists and multi-role users cannot reach unrelated admin or private H
 test("CEO reaches private HR by role while ADMIN requires the designated grant", async ({ page, context }) => {
   for (const name of ["admin", "ceo", "designated", "privateCeo"]) {
     await loginAs(context, name);
-    for (const path of ["/admin/employees", "/admin/expenses", "/admin/accounts", "/admin/projects/30000000-0000-4000-8000-000000000001"]) expect((await page.goto(path))!.status()).toBe(200);
+    for (const path of ["/admin/employees", "/admin/expenses", "/admin/accounts"]) expect((await page.goto(path))!.status()).toBe(200);
+    expect((await page.goto("/admin/projects/30000000-0000-4000-8000-000000000001"))!.status()).toBe(cases[name].roles.includes("CEO")?200:404);
     const hasPrivateHr = cases[name].roles.includes("CEO") || Boolean(cases[name].capabilities?.includes("PRIVATE_HR_ACCESS"));
     await page.goto("/admin/employees/10000000-0000-4000-8000-000000000001");
     await expect(page.getByRole("link", { name: "인사정보", exact: true })).toHaveCount(hasPrivateHr ? 1 : 0);
@@ -87,10 +88,10 @@ test("login and callback reject missing OAuth code and unsafe return URL", async
 });
 
 test("Google OAuth shell exchanges PKCE code and returns to the requested page", async ({ page }) => {
-  await page.goto("/login?next=/projects/me");
+  await page.goto("/login?next=/career");
   await page.getByRole("button", { name: "Google 계정으로 로그인" }).click();
-  await expect(page).toHaveURL("http://localhost:3100/projects/me");
-  await expect(page.getByRole("heading", { name: "내 프로젝트", exact: true })).toBeVisible();
+  await expect(page).toHaveURL("http://localhost:3100/career");
+  await expect(page.getByRole("heading", { name: "내 커리어 프로필", exact: true })).toBeVisible();
   await expect(page.locator('nav[aria-label="주 메뉴"] a[href="/admin/employees"]')).toHaveCount(0);
 });
 
