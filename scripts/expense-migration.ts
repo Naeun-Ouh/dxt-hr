@@ -2,7 +2,7 @@ import {readFile,writeFile,realpath,stat} from 'node:fs/promises';
 import {resolve,dirname,relative} from 'node:path';
 import {execFile} from 'node:child_process';
 import {createHash} from 'node:crypto';
-import {parseExpenseSource} from '../src/lib/migration/expense-source';
+import {parseExpenseSource,selectExpenseRecords,roundingCandidates} from '../src/lib/migration/expense-source';
 const hash=(s:string)=>createHash('sha256').update(s).digest('hex');
 const sqlString=(s:string)=>"'"+s.replaceAll("'","''")+"'";
 const args=process.argv.slice(2);const mode=args[0]?.startsWith('--')?'dry-run':args.shift()||'dry-run';
@@ -32,13 +32,19 @@ async function report(value:unknown){
  await writeFile(opts['--out'],JSON.stringify(value,null,2)+'\n',{mode:0o600});
 }
 async function main(){
- if(!['validate','dry-run','apply','verify','rollback'].includes(mode))throw Error('MODE');
+ if(!['validate','dry-run','apply','verify','rollback','link-project'].includes(mode))throw Error('MODE');
  await prepareReport();
+ if(mode==='link-project'){
+  const item=opts['--item'],project=opts['--project'];
+  if(!item||!project||![item,project].every(v=>/^[0-9a-f-]{36}$/i.test(v))||opts['--confirm-item']!==item||!opts['--reason'])throw Error('MAPPING_APPROVAL_REQUIRED');
+  const result=await checkedQuery(`select to_jsonb(public.link_legacy_expense_project(${sqlString(item)}::uuid,${sqlString(project)}::uuid,${sqlString(opts['--reason'])}));`);
+  await report({status:JSON.parse(result)});process.stdout.write('Reviewed project mapping completed; private report written.\n');return;
+ }
  const batch=opts['--batch'];if(batch&&!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(batch))throw Error('BATCH_UUID');
  if(mode==='verify'||mode==='rollback'){
   if(!batch)throw Error('BATCH_REQUIRED');
   if(mode==='rollback'&&opts['--confirm-batch']!==batch)throw Error('ROLLBACK_CONFIRMATION_REQUIRED');
-  const result=mode==='verify'?await checkedQuery(`select jsonb_build_object('id',id,'rolled_back',rolled_back_at is not null,'matches',case when rolled_back_at is null then target_snapshot=public.expense_migration_snapshot(id) else not exists(select 1 from expense_claim c where c.migration_batch_id=b.id) end,'expectedRows',jsonb_array_length(manifest)) from expense_migration_batch b where id=${sqlString(batch)}::uuid;`):await checkedQuery(`select to_jsonb(public.rollback_expense_migration(${sqlString(batch)}::uuid));`);
+  const result=mode==='verify'?await checkedQuery(`select jsonb_build_object('id',id,'rolled_back',rolled_back_at is not null,'matches',case when rolled_back_at is null then target_snapshot=public.expense_migration_snapshot(id) else not exists(select 1 from expense_item i where i.legacy_source->>'batch_id'=b.id::text) end,'expectedRows',jsonb_array_length(manifest)) from expense_migration_batch b where id=${sqlString(batch)}::uuid;`):await checkedQuery(`select to_jsonb(public.rollback_expense_migration(${sqlString(batch)}::uuid));`);
   if(!result)throw Error('UNKNOWN_BATCH');await report(JSON.parse(result));process.stdout.write(mode+' completed; private report written.\n');return;
  }
  if(!opts['--source']||(await stat(opts['--source'])).size>20*1024*1024)throw Error('SOURCE_LIMIT');
@@ -47,13 +53,17 @@ async function main(){
  else if(opts['--master'])master=JSON.parse(await readFile(opts['--master'],'utf8'));
  const projects:{id:string;name:string}[]=process.env.DXT_LEGACY_DATABASE_URL?JSON.parse(await checkedQuery("select coalesce(jsonb_agg(jsonb_build_object('id',id,'name',name) order by id),'[]') from project;")):opts['--projects']?JSON.parse(await readFile(opts['--projects'],'utf8')):[];
  const parsed=await parseExpenseSource(await readFile(opts['--source']),master,projects);
- const records=parsed.records.filter(r=>r.disposition==='READY').map(r=>({employee_id:r.employeeId,month:r.analysisMonth?.slice(0,7)+'-01',amount:r.targetAmount,original_amount:r.originalAmount,usage_date:r.usageDate,date_precision:r.datePrecision,original_date:r.originalDate,original_row:r.originalRow,original_purpose:r.originalPurpose,original_claim_period:parsed.files.find(f=>f.sourceFile===r.sourceFile)?.period||null,expense_type:r.purpose,merchant:r.merchant,description:r.description,account_category:r.originalAccountCategory,original_account:r.originalAccountCategory,project_id:r.projectId,notes:r.maskedNotes,source_hash:r.sourceHash,original_evidence:r.evidenceType,original_payment_method:r.paymentMethod,source_key:r.sourceRecordKey,source_file:r.sourceFile,source_sheet:r.sourceSheet,source_row:r.sourceRow,reasons:r.reviewReasons,vehicles:parsed.vehicles.filter(v=>v.linkedRecordKey===r.sourceRecordKey)}));
+ const selection=opts['--selection']?JSON.parse(await readFile(opts['--selection'],'utf8')):undefined;
+ if(opts['--selection']&&(!selection||typeof selection!=='object'))throw Error('INVALID_SELECTION');
+ const records=selectExpenseRecords(parsed,selection).map(r=>({rounding_policy:r.roundingPolicy,reimport_from_batch:r.reimportFromBatch,employee_id:r.employeeId,month:r.analysisMonth?.slice(0,7)+'-01',amount:r.targetAmount,original_amount:r.originalAmount,usage_date:r.usageDate,date_precision:r.datePrecision,original_date:r.originalDate,original_row:r.originalRow,original_purpose:r.originalPurpose,original_claim_period:parsed.files.find(f=>f.sourceFile===r.sourceFile)?.period||null,expense_type:r.purpose,merchant:r.merchant,description:r.description,account_category:r.originalAccountCategory,original_account:r.originalAccountCategory,project_id:r.projectId,notes:r.maskedNotes,source_hash:r.sourceHash,original_evidence:r.evidenceType,original_payment_method:r.paymentMethod,source_key:r.sourceRecordKey,source_file:r.sourceFile,source_sheet:r.sourceSheet,source_row:r.sourceRow,reasons:r.reviewReasons,vehicles:parsed.vehicles.filter(v=>v.linkedRecordKey===r.sourceRecordKey)}));
  const planHash=hash(JSON.stringify({sourceHash:parsed.sourceHash,records}));
  let conflicts:unknown[]=[];
- if(process.env.DXT_LEGACY_DATABASE_URL)conflicts=JSON.parse(await checkedQuery(`select coalesce(jsonb_agg(jsonb_build_object('employee_id',employee_id,'month',usage_month,'claim_id',id)),'[]') from expense_claim where (employee_id,usage_month) in(select (r->>'employee_id')::uuid,(r->>'month')::date from jsonb_array_elements(${sqlString(JSON.stringify(records))}::jsonb) r) and migration_batch_id is distinct from ${batch?sqlString(batch)+'::uuid':'null::uuid'};`));
- const result={mode,planHash,...parsed,target:{count:records.length,records,conflicts},applyExecuted:false};
+ if(process.env.DXT_LEGACY_DATABASE_URL)conflicts=JSON.parse(await checkedQuery(`select coalesce(jsonb_agg(jsonb_build_object('employee_id',employee_id,'month',usage_month,'claim_id',id)),'[]') from expense_claim where (employee_id,usage_month) in(select (r->>'employee_id')::uuid,(r->>'month')::date from jsonb_array_elements(${sqlString(JSON.stringify(records))}::jsonb) r) and status<>'LEGACY';`));
+ let sourceConflicts:unknown[]=[];
+ if(process.env.DXT_LEGACY_DATABASE_URL)sourceConflicts=JSON.parse(await checkedQuery(`select coalesce(jsonb_agg(jsonb_build_object('source_key',i.legacy_source->>'source_key','batch_id',i.legacy_source->>'batch_id')),'[]') from expense_item i where i.legacy_source->>'source_key' in(select r->>'source_key' from jsonb_array_elements(${sqlString(JSON.stringify(records))}::jsonb) r) and i.legacy_source->>'batch_id' is distinct from ${batch?sqlString(batch):'null'};`));
+ const result={mode,planHash,...parsed,roundingCandidates:parsed.records.filter(r=>r.originalAmount!==null).map(r=>({sourceKey:r.sourceRecordKey,candidates:roundingCandidates(r.originalAmount!)})),target:{count:records.length,records,conflicts,sourceConflicts},applyExecuted:false};
  if(mode==='apply'){
-  if(!batch||opts['--approve-plan']!==planHash||!opts['--reason']||!process.env.DXT_LEGACY_DATABASE_URL||!records.length||conflicts.length)throw Error('APPROVED_RESOLVED_PLAN_REQUIRED');
+  if(!batch||opts['--approve-plan']!==planHash||!opts['--reason']||!process.env.DXT_LEGACY_DATABASE_URL||!records.length||conflicts.length||sourceConflicts.length)throw Error('APPROVED_RESOLVED_PLAN_REQUIRED');
   await checkedQuery(`select public.apply_expense_migration(${sqlString(batch)}::uuid,${sqlString(parsed.sourceHash)},${sqlString(planHash)},${sqlString(opts['--reason'])},${sqlString(JSON.stringify(records))}::jsonb);`);result.applyExecuted=true;
  }
  await report(result);process.stdout.write(JSON.stringify({mode,planHash,sourceRows:parsed.records.length,readyRows:records.length,conflicts:conflicts.length,applyExecuted:result.applyExecuted})+'\n');

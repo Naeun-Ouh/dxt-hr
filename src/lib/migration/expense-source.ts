@@ -19,6 +19,31 @@ function decimal(value:string):Decimal{
 function format({units,scale}:Decimal){const negative=units<0n;if(negative)units=-units;const text=units.toString().padStart(scale+1,'0');const value=scale?`${text.slice(0,-scale)}.${text.slice(-scale)}`.replace(/\.?0+$/,''):text;return (negative&&value!=='0'?'-':'')+value;}
 export function exactAmount(value:string){return format(decimal(value));}
 export function sumExactAmounts(values:Iterable<string>){let total:Decimal={units:0n,scale:0};for(const value of values){const next=decimal(value),scale=Math.max(next.scale,total.scale);total={units:total.units*10n**BigInt(scale-total.scale)+next.units*10n**BigInt(scale-next.scale),scale};}return format(total);}
+export const ROUNDING_POLICIES=['EXACT','HALF_UP','TRUNCATE','CEILING'] as const;
+export type RoundingPolicy=typeof ROUNDING_POLICIES[number];
+/** Candidate calculation only; no default rounding decision. Exact integer arithmetic. */
+export function managementAmount(value:string,policy:RoundingPolicy='EXACT'):string|null{
+ const {units,scale}=decimal(value),denominator=10n**BigInt(scale);
+ if(units<0n||units>1000000000n*denominator||!ROUNDING_POLICIES.includes(policy))return null;
+ const quotient=units/denominator,remainder=units%denominator;
+ if(policy==='EXACT'&&remainder!==0n)return null;
+ return String(quotient+(policy==='HALF_UP'&&remainder*2n>=denominator?1n:policy==='CEILING'&&remainder>0n?1n:0n));
+}
+export function roundingCandidates(value:string){return Object.fromEntries(ROUNDING_POLICIES.map(p=>[p,managementAmount(value,p)]));}
+const informationalReasons=new Set(['EVIDENCE_UNVERIFIED','PAYMENT_UNVERIFIED','PROJECT_UNMAPPED','PROJECT_AMBIGUOUS']);
+export type ExpenseSelection={sourceHash:string;rows:{sourceKey:string;roundingPolicy?:RoundingPolicy;reimportFromBatch?:string}[]};
+export function selectExpenseRecords(parsed:{sourceHash:string;records:SourceRecord[]},selection?:ExpenseSelection){
+ if(selection&&(selection.sourceHash!==parsed.sourceHash||!Array.isArray(selection.rows)||!selection.rows.length||new Set(selection.rows.map(r=>r.sourceKey)).size!==selection.rows.length||selection.rows.some(r=>!parsed.records.some(p=>p.sourceRecordKey===r.sourceKey))))throw Error('INVALID_SELECTION');
+ const chosen=selection?parsed.records.filter(r=>selection.rows.some(s=>s.sourceKey===r.sourceRecordKey)):parsed.records;
+ return chosen.flatMap(r=>{
+  const decision=selection?.rows.find(s=>s.sourceKey===r.sourceRecordKey),roundingPolicy=decision?.roundingPolicy||'EXACT';
+  if(!ROUNDING_POLICIES.includes(roundingPolicy)||decision?.reimportFromBatch&&!/^[0-9a-f-]{36}$/i.test(decision.reimportFromBatch))throw Error('INVALID_SELECTION');
+  const targetAmount=r.originalAmount===null?null:managementAmount(r.originalAmount,roundingPolicy);
+  const blocked=r.disposition==='EXCLUDED'||targetAmount===null||r.reviewReasons.some(reason=>!informationalReasons.has(reason)&&reason!=='AMOUNT_POLICY_REQUIRED');
+  if(blocked){if(selection)throw Error('UNRESOLVED_SELECTION');return [];}
+  return [{...r,targetAmount,roundingPolicy,reimportFromBatch:decision?.reimportFromBatch||null}];
+ });
+}
 function product(a:string,b:string){const x=decimal(a),y=decimal(b);return format({units:x.units*y.units,scale:x.scale+y.scale});}
 function amount(value:string){try{return exactAmount(value);}catch{return null;}}
 const ROLES={ '경비 Raw':'TRANSACTION','파일 대사':'FILE_RECONCILIATION','차량비 상세':'VEHICLE_DETAIL','차량비 대사':'VEHICLE_RECONCILIATION','직원별 월별':'REFERENCE','월별 현황':'REFERENCE','경비 유형':'REFERENCE','오류 및 검토':'REVIEW','Validation 정책':'POLICY','입력 템플릿 제안':'REFERENCE','읽기 안내':'REFERENCE'} as const;
@@ -96,7 +121,7 @@ export async function parseExpenseSource(bytes:Buffer,master:readonly {id:string
  const names=new Map<string,{id:string;name:string}[]>();for(const employee of master){const key=normalizeEmployeeName(employee.name);names.set(key,[...(names.get(key)||[]),employee]);}
  const records:SourceRecord[]=rows('경비 Raw').map(r=>{
   const matching=names.get(normalizeEmployeeName(r['청구자']))||[],fileMatches=fileMap.get(r['원본 파일'])||[],file=fileMatches.length===1?fileMatches[0]:null;
-  const date=dateValue(r['원본 사용일']),originalAmount=amount(r['청구액']),targetAmount=originalAmount&&!originalAmount.includes('.')&&BigInt(originalAmount)>=1n&&BigInt(originalAmount)<=1000000000n?originalAmount:null;
+  const date=dateValue(r['원본 사용일']),originalAmount=amount(r['청구액']),targetAmount=originalAmount===null?null:managementAmount(originalAmount);
   const mappedPurpose=purpose(r['잠정 유형']),analysisMonth=month(r['분석 월']);
   const reasons=[...(!r['원본 파일']||!r['원본 행']?['SOURCE_IDENTITY_MISSING']:[]),...(!r['업체'].trim()||!r['품목'].trim()||!r['계정과목'].trim()?['REQUIRED_TEXT_MISSING']:[]),...(matching.length===1?[]:[matching.length?'EMPLOYEE_AMBIGUOUS':'EMPLOYEE_UNMAPPED']),...(!file?['FILE_UNRESOLVED']:file.reviewReasons),...(file&&normalizeEmployeeName(file.employeeName)!==normalizeEmployeeName(r['청구자'])?['FILE_EMPLOYEE_MISMATCH']:[]),...(file&&!file.period.split(',').map(v=>month(v.trim())).includes(analysisMonth)?['FILE_PERIOD_MISMATCH']:[]),...(originalAmount===null?['INVALID_AMOUNT']:targetAmount===null?['AMOUNT_POLICY_REQUIRED']:[]),...(date.datePrecision==='DAY'?[]:['DATE_INCOMPLETE']),...(!analysisMonth?['ANALYSIS_MONTH_INVALID']:[]),...(!mappedPurpose?['PURPOSE_AMBIGUOUS']:[]),'EVIDENCE_UNVERIFIED','PAYMENT_UNVERIFIED'];
   const key=hash(JSON.stringify([r['원본 파일'],'경비 Raw',r['원본 행']]));
@@ -122,7 +147,7 @@ export async function parseExpenseSource(bytes:Buffer,master:readonly {id:string
   const safe=candidates.length===1&&m!==null&&group.every(v=>!v.reviewReasons.length)&&sumExactAmounts(group.map(v=>v.originalAmount!))===candidates[0].originalAmount&&reconciliation.length===1&&reconciliation.every(r=>r['집계 상태']==='반영'&&amount(r['차이'])==='0'&&amount(r['미해석 행'])==='0');
   for(const v of group){if(safe)v.linkedRecordKey=candidates[0].sourceRecordKey;else v.reviewReasons.push('VEHICLE_LINK_REVIEW');}
  }
- for(const record of records){const mapping=resolveExpenseProject(vehicles.filter(v=>v.linkedRecordKey===record.sourceRecordKey).map(v=>v.project),projects);record.projectId=mapping.projectId;record.reviewReasons.push(...mapping.reviewReasons);if(mapping.reviewReasons.length&&record.disposition!=='EXCLUDED')record.disposition='HOLD';}
+ for(const record of records){const mapping=resolveExpenseProject(vehicles.filter(v=>v.linkedRecordKey===record.sourceRecordKey).map(v=>v.project),projects);record.projectId=mapping.projectId;record.reviewReasons.push(...mapping.reviewReasons);}
  const total=(filter:(r:SourceRecord)=>boolean)=>sumExactAmounts(records.filter(filter).map(r=>r.originalAmount).filter((v):v is string=>v!==null));
  const grouped=(key:(r:SourceRecord)=>string)=>{const result:Record<string,string>={};for(const r of records){const k=key(r);result[k]=sumExactAmounts([result[k]||'0',r.originalAmount||'0']);}return result;};
  for(const r of records)for(const code of r.reviewReasons)diagnostics.push({code,sheet:r.sourceSheet,row:r.sourceRow});

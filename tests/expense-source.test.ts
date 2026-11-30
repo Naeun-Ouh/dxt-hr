@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import ExcelJS from 'exceljs';
 import JSZip from 'jszip';
-import {parseExpenseSource,sumExactAmounts,exactAmount,resolveExpenseProject} from '../src/lib/migration/expense-source';
+import {parseExpenseSource,sumExactAmounts,exactAmount,resolveExpenseProject,managementAmount,roundingCandidates,selectExpenseRecords} from '../src/lib/migration/expense-source';
 const headings:Record<string,string[]>={
  '경비 Raw':['원본 파일','청구자','분석 월','원본 행','원본 사용일','업체','품목','계정과목','청구액','증빙종류','비고(마스킹)','잠정 유형'],
  '파일 대사':['원본 파일','직원','파일 월','시트수','집계 상태','원본 합계','행 재산출','차이','행수','판정'],
@@ -79,7 +79,7 @@ test('mismatched file period and duplicate vehicle source rows cannot be auto-li
 });
 
 test('target integer range matches the migration database and never rounds into range',async()=>{
- const result=await parseExpenseSource(await fixture([raw(1,'0'),raw(2,'1000000001'),raw(3,'999999999.9')]),master);assert.ok(result.records.every(r=>r.targetAmount===null&&r.disposition==='HOLD'));
+ const result=await parseExpenseSource(await fixture([raw(1,'0'),raw(2,'1000000001'),raw(3,'999999999.9')]),master);assert.equal(result.records[0].targetAmount,'0');assert.ok(result.records.slice(1).every(r=>r.targetAmount===null&&r.disposition==='HOLD'));
 });
 
 test('projects require a unique exact normalized master name and never infer a general expense project',()=>{
@@ -93,6 +93,24 @@ test('projects require a unique exact normalized master name and never infer a g
 test('linked vehicle project mapping propagates into held or resolved transaction totals',async()=>{
  const extra={'차량비 상세':[['anonymous.xlsx','익명 가','1','차량',8,'주유비','합성 프로젝트','출발','도착','50','2','100','100']],'차량비 대사':[['anonymous.xlsx','익명 가','1','반영','차량','주유/충전','A1','100','100','0','0']]};
  const bytes=await fixture([raw(1,'100','2026-01-02','anonymous.xlsx','주유비')],undefined,extra);
- const unresolved=await parseExpenseSource(bytes,master);assert.equal(unresolved.records[0].projectId,null);assert.equal(unresolved.totals.heldAmount,'100');assert.ok(unresolved.records[0].reviewReasons.includes('PROJECT_UNMAPPED'));
+ const unresolved=await parseExpenseSource(bytes,master);assert.equal(unresolved.records[0].projectId,null);assert.equal(unresolved.totals.readyAmount,'100');assert.ok(unresolved.records[0].reviewReasons.includes('PROJECT_UNMAPPED'));
  const mapped=await parseExpenseSource(bytes,master,[{id:'project-a',name:'합성 프로젝트'}]);assert.equal(mapped.records[0].projectId,'project-a');assert.equal(mapped.totals.readyAmount,'100');
+});
+
+test('rounding candidates use exact decimal arithmetic; selection pins workbook/rows/policy without approving other blockers',async()=>{
+ assert.deepEqual(roundingCandidates('123.500000000000000001'),{EXACT:null,HALF_UP:'124',TRUNCATE:'123',CEILING:'124'});
+ assert.equal(managementAmount('123.499999999999999999','HALF_UP'),'123');
+ assert.equal(managementAmount('0'),'0');assert.equal(managementAmount('-1','HALF_UP'),null);
+ const bytes=await fixture([raw(1,'1.5')],[['anonymous.xlsx','익명 가','1',1,'반영','1.5','1.5','0',1,'정상']]);
+ const parsed=await parseExpenseSource(bytes,master),row={sourceKey:parsed.records[0].sourceRecordKey,roundingPolicy:'HALF_UP' as const};
+ assert.equal(selectExpenseRecords(parsed).length,0);
+ const selected=selectExpenseRecords(parsed,{sourceHash:parsed.sourceHash,rows:[row]});assert.equal(selected[0].targetAmount,'2');assert.equal(selected[0].originalAmount,'1.5');
+ assert.equal(parsed.records[0].targetAmount,null);
+ assert.throws(()=>selectExpenseRecords(parsed,{sourceHash:'wrong',rows:[row]}));
+ assert.throws(()=>selectExpenseRecords(parsed,{sourceHash:parsed.sourceHash,rows:[row,row]}));
+ assert.throws(()=>selectExpenseRecords(parsed,{sourceHash:parsed.sourceHash,rows:[{...row,sourceKey:'missing'}]}));
+ for(const reason of ['FILE_REVISION_SELECTION_PENDING','EMPLOYEE_UNMAPPED','FILE_REVIEW_REQUIRED']){
+  const held={...parsed,records:parsed.records.map(r=>({...r,reviewReasons:[...r.reviewReasons,reason]}))};
+  assert.throws(()=>selectExpenseRecords(held,{sourceHash:parsed.sourceHash,rows:[row]}));
+ }
 });

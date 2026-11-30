@@ -46,3 +46,56 @@ test('legacy validation is atomic, conflicts never overwrite; fractional and inv
  assert.equal((await db.query('select * from expense_claim where migration_batch_id=$1',[legacyBatch])).rows.length,1);
  }finally{await db.close();}
 });
+
+const batch2='11111111-1111-4111-8111-111111114602',batch3='11111111-1111-4111-8111-111111114603';
+const runBatch=(db:Awaited<ReturnType<typeof legacyExpenseDatabase>>,id:string,records:unknown[])=>db.query('select apply_expense_migration($1,$2,$3,$4,$5) result',[id,'c'.repeat(64),'d'.repeat(64),'TEST approved subset',JSON.stringify(records)]);
+test('partial batches share a legacy month; dedup is global; rollback removes only owned rows; new approved reimport',async()=>{
+ const db=await legacyExpenseDatabase();try{
+ const before=(await db.query('select to_jsonb(c) v from expense_claim c order by id')).rows;
+ await apply(db);
+ const next={...legacyRecord,source_key:'b'.repeat(64),source_row:3,amount:'0',original_amount:'0'};
+ await runBatch(db,batch2,[next]);await apply(db);await runBatch(db,batch2,[next]);
+ assert.equal((await db.query("select * from expense_claim where status='LEGACY'")).rows.length,1);
+ assert.equal((await db.query('select * from expense_item where legacy_source is not null')).rows.length,2);
+ await assert.rejects(runBatch(db,batch3,[legacyRecord]),/SOURCE_ROW_ALREADY/);
+ await assert.rejects(runBatch(db,batch3,[{...legacyRecord,amount:'1200',original_amount:'1200'}]),/SOURCE_ROW_ALREADY/);
+ const remaining=(await db.query("select to_jsonb(i) v from expense_item i where legacy_source->>'batch_id'=$1",[batch2])).rows;
+ await db.query('select rollback_expense_migration($1)',[legacyBatch]);
+ assert.deepEqual((await db.query("select to_jsonb(i) v from expense_item i where legacy_source->>'batch_id'=$1",[batch2])).rows,remaining);
+ await runBatch(db,batch2,[next]);
+ await assert.rejects(runBatch(db,batch3,[legacyRecord]),/REIMPORT_APPROVAL/);
+ await runBatch(db,batch3,[{...legacyRecord,reimport_from_batch:legacyBatch}]);
+ await db.query('select rollback_expense_migration($1)',[batch2]);
+ await runBatch(db,batch3,[{...legacyRecord,reimport_from_batch:legacyBatch}]);
+ await db.query('select rollback_expense_migration($1)',[batch3]);
+ assert.deepEqual((await db.query('select to_jsonb(c) v from expense_claim c order by id')).rows,before);
+ assert.equal((await db.query('select * from expense_migration_batch where rolled_back_at is not null')).rows.length,3);
+ }finally{await db.close();}
+});
+test('explicit per-row rounding and zero evidence; ordinary zero rejected; original immutable in manifest',async()=>{
+ const db=await legacyExpenseDatabase();try{
+ await assert.rejects(apply(db,[{...legacyRecord,amount:'2',original_amount:'1.5'}]),/AMOUNT_POLICY/);
+ await assert.rejects(apply(db,[{...legacyRecord,amount:'2',original_amount:'1.5',rounding_policy:'TRUNCATE'}]),/AMOUNT_POLICY/);
+ await assert.rejects(apply(db,[{...legacyRecord,amount:'0',original_amount:'-0.1',rounding_policy:'CEILING'}]),/AMOUNT_POLICY/);
+ await assert.rejects(db.query('update expense_item set amount=0 where claim_id=$1',[claimId]),/expense_item_amount_check/);
+ await apply(db,[{...legacyRecord,amount:'2',original_amount:'1.500000000000000001',rounding_policy:'HALF_UP'}, {...legacyRecord,source_key:'b'.repeat(64),amount:'0',original_amount:'0'}]);
+ assert.deepEqual((await db.query("select amount,legacy_source->>'original_amount' original from expense_item where legacy_source is not null order by amount")).rows,[{amount:0,original:'0'},{amount:2,original:'1.500000000000000001'}]);
+ assert.equal((await db.query("select * from expense_claim where status in ('SUBMITTED','PAID','LOCKED') and migration_batch_id is not null")).rows.length,0);
+ }finally{await db.close();}
+});
+test('deferred project link is owner-only, audited, replay-safe and preserves source; rollback retains events',async()=>{
+ const db=await legacyExpenseDatabase();try{
+ await apply(db);const item=(await db.query<{id:string}>('select id from expense_item where legacy_source is not null')).rows[0].id;
+ const project=(await db.query<{id:string}>('select id from project limit 1')).rows[0].id;
+ for(const role of ['employee','leader','admin','ceo','expense'])await assert.rejects(asUser(db,role,tx=>tx.query("select link_legacy_expense_project($1,$2,'test')",[item,project])));
+ for(const role of ['anon','service_role'])await assert.rejects(db.transaction(async tx=>{await tx.exec('set local role '+role);await tx.query("select link_legacy_expense_project($1,$2,'test')",[item,project]);}));
+ const before=(await db.query('select legacy_source from expense_item where id=$1',[item])).rows;
+ await db.query("select link_legacy_expense_project($1,$2,'TEST reviewed')",[item,project]);
+ await db.query("select link_legacy_expense_project($1,$2,'TEST reviewed')",[item,project]);
+ assert.deepEqual((await db.query('select legacy_source from expense_item where id=$1',[item])).rows,before);
+ assert.equal((await db.query('select * from expense_migration_project_event')).rows.length,1);
+ await assert.rejects(db.query("update expense_migration_project_event set reason='changed'"),/APPEND_ONLY/);
+ await apply(db);await db.query('select rollback_expense_migration($1)',[legacyBatch]);
+ assert.equal((await db.query('select * from expense_migration_project_event')).rows.length,1);
+ }finally{await db.close();}
+});

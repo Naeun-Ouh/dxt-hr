@@ -15,7 +15,7 @@ ExcelJS and the existing private report convention. Never manufacture a Master r
 | 경비 Raw | one expense_item per included, mapped, eligible source record |
 | claimant + analysis month | existing employee UUID + unique monthly expense_claim; collision blocks whole apply |
 | file/sheet/row and source SHA | item.legacy_source + unique source key; immutable batch manifest |
-| original amount | exact decimal string retained; fractional values held, no rounding policy silently selected |
+| original amount | exact decimal string retained; fractional values held by default; explicit row policy candidates, no silent rounding |
 | usage date | DAY date or null for MONTH/UNKNOWN; original date retained; no invented day |
 | account / provisional category | original account retained; conservative existing Purpose mapping |
 | evidence / payment | original descriptor retained; actual receipt/payment both UNVERIFIED, no imaginary attachment/card |
@@ -38,15 +38,15 @@ apply API. The offline CLI defaults to dry-run and admits only an explicitly ack
 local disposable database. Production/remote targets are rejected. Mapping requires a real
 Master UUID; ambiguity is held. Approval of a batch never means approval/payment of expenses.
 
-Apply uses one transaction, source advisory lock and employee/month unique key. Any existing
-claim or conflicting source aborts the whole transaction. Exact replay is checked against
+Apply uses one transaction, source advisory lock and employee/month unique key. An existing ordinary
+claim or active conflicting source aborts the whole transaction. Exact replay is checked against
 source, plan, manifest and complete target snapshot. Rollback locks the batch and targets,
 checks all persisted target fields, removes only that batch's rows, and keeps its manifest
 and rollback timestamp. A changed target or added attachment blocks rollback. Failed steps
 roll back atomically; retry only after investigating the report, never overwrite current data.
 
 Private source workbooks, Master mappings, row-level reports and DB files live outside Git.
-Only anonymous fixtures and aggregate verified figures may be committed. No hosted DB,
+Only anonymous fixtures and synthetic verification evidence may be committed. No hosted DB,
 Google account, Storage, Gmail, cron, approval notification or payroll is modified.
 
 ## Decisions before any operating import
@@ -96,9 +96,9 @@ without a verified Employee Master snapshot and resolution of source review find
 
 Missing documents do not create zero rows. Duplicate candidates are not deleted. Exact
 unique normalized project names from linked vehicle evidence may connect an existing
-Project Master UUID; missing, ambiguous or multi-project references are held. The CLI reads
+Project Master UUID; missing, ambiguous or multi-project references remain unlinked with their source labels preserved. The CLI reads
 the local project master or accepts a private `--projects` snapshot in id/name format.
-Whole-won eligibility requires exact equality with the source: **no rounding**. Receipt and
+Default whole-won eligibility requires exact equality; approved row selections may name a rounding candidate. Receipt and
 payment evidence remain unverified even for eligible historical records. Review financial
 reconciliation through the private reports, never through public PR attachments or logs.
 
@@ -136,3 +136,65 @@ on staging or production. Review the private mapping/reconciliation reports befo
 separate operating approval; the current CLI intentionally cannot execute hosted apply.
 
 Local full browser regression: **110/110 passed**, including the new legacy review scenario.
+
+## Follow-up batches and explicit row review
+
+Additive migration `20261130013859_legacy_expense_batches.sql` retains the old migration.
+The workbook hash is no longer unique per batch. Active source-row keys remain globally
+unique; changed source content with the same identity cannot overwrite an imported row.
+Rows in later batches can share an existing LEGACY employee/month claim. Ordinary claims
+still block historical imports in the same employee/month: no mixing, overwriting or
+silently converting ordinary submissions. Claim batch ID records the original creator;
+each item's batch ID determines ownership and rollback scope.
+
+All offline mutations take the same transaction advisory lock. Snapshots include the batch's
+own items and their claim headers. Rolling back one batch preserves other batches, deletes
+only empty legacy headers, and retains manifests. Reusing a rolled-back batch ID is denied.
+A new batch must explicitly reference the most recent prior batch for each reimported row
+(`reimport_from_batch`), with a newly approved exact plan. Missing/wrong references fail.
+A source duplicate is a conflict, never silently skipped. Snapshot conversion refuses to
+bless pre-existing target changes. Failed operations remain atomic.
+
+Optional private `--selection /private/selection.json` chooses a partial plan:
+
+```json
+{"sourceHash":"workbook-sha256","rows":[{"sourceKey":"row-key-sha256","roundingPolicy":"HALF_UP","reimportFromBatch":"prior-rolled-back-uuid"}]}
+```
+
+Omit `reimportFromBatch` on first import. The selection must pin the workbook, contain unique
+known keys, and resolve every selected row's blockers. It cannot override revision-selection,
+identity, date/category or reconciliation holds. No selection means only default eligible
+rows. Source amounts remain exact decimal strings in provenance and the immutable manifest;
+management amounts are whole won. Candidate policies are EXACT (default), HALF_UP (ties up),
+TRUNCATE and CEILING, calculated with integer decimal arithmetic. Dry-run reports compare all
+candidates without selecting one. Selected row policy and reimport reference enter the plan
+hash. DB recalculates the expected amount and rejects disagreement or out-of-range values.
+An explicit original zero row is preserved, labelled evidence-only and excluded from payment
+exports along with all LEGACY records; missing or invalid amounts never become zero.
+
+Project-unmapped records can be archived while preserving raw linked vehicle/project labels.
+Later linking reuses the existing Project Master and owner-only offline tool:
+
+```sh
+node --import tsx scripts/expense-migration.ts link-project --item REVIEWED_ITEM_UUID --project REVIEWED_PROJECT_UUID --confirm-item REVIEWED_ITEM_UUID --reason 'approved mapping review' --out /private/link.json
+```
+
+The same loopback/disposable-only restriction applies. It accepts only an unlinked legacy
+item, verifies its batch snapshot, and appends mapping evidence (operator, server timestamp,
+reason, source key and project). Exact repeat is idempotent; replacing a linked project is
+blocked. Original provenance and money are unchanged. Mapping events cannot be updated or
+deleted, survive rollback, and are inaccessible to API roles. The reviewed target snapshot
+is updated atomically, so subsequent replay/rollback remain verifiable.
+
+No actual employee status is inferred or updated. A matching Master name is an identity
+candidate, not confirmation of retirement. Actual former-employee status and competing file
+revision selection still require source confirmation. Operating import remains disabled;
+separate approvals, backup/restore verification, refreshed conflict checks and a private
+approved plan are required before any future operating execution. No source/master private
+data or financial reconciliation results are included in this document.
+
+Follow-up focused verification: 21 parser/CLI/DB tests and the real-browser legacy scenario
+pass with anonymous fixtures. PostgreSQL 17.6, two independent connections: exactly one
+concurrent duplicate insert succeeds; rollback racing a follow-up batch preserves that
+batch; explicitly approved reimport succeeds. All synthetic legacy rows were rolled back.
+This extends prior isolated verification; it is not a hosted or actual-source import.
