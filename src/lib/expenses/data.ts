@@ -91,12 +91,9 @@ export async function expenseOptions() {
   client.from('expense_account_category').select('name,position').order('position'),
  ]);
  if(accountResult.error)throw new Error('Expense categories unavailable');
- const assignments=selfId?await expenseRows<{id:string;project_id:string}>('project_assignment','id,project_id',{employee_id:selfId}):[];
- const projects=await expenseBatchPages<{id:string;name:string}>(assignments.map(a=>a.project_id),async(ids,from,to)=>{
-  const {data,error}=await client.from('project').select('id,name').in('id',ids).order('id').range(from,to);
-  if(error)throw new Error('Expense projects unavailable');return data;
- });
- return {employees,projects,accounts:accountResult.data.map(a=>a.name as string),selfId};
+ const {data:projects,error:projectError}=await client.rpc('own_project_catalog');
+ if(projectError)throw new Error('Expense projects unavailable');
+ return {employees,projects:projects as {id:string;name:string}[],accounts:accountResult.data.map(a=>a.name as string),selfId};
 }
 
 export async function ownPaymentCards():Promise<PaymentCard[]> {

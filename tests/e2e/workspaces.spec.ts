@@ -1,6 +1,6 @@
 import {test,expect} from '@playwright/test';
 import {loginAs,tokenFor} from './fixtures';
-const own=['홈(마이페이지)','조직 / 직원','휴가','경비','나의 프로젝트','증명서 발급','계약','자산'];
+const own=['홈(마이페이지)','조직 / 직원','휴가','경비','내 커리어','증명서 발급','계약','자산'];
 test('root is self My Page, legacy alias remains, news and workflows stay reachable',async({page,context})=>{
  await loginAs(context,'employee');await page.goto('/?employee_id=10000000-0000-4000-8000-000000000002');
  await expect(page.getByRole('heading',{name:'마이페이지',exact:true})).toBeVisible();await expect(page.locator('.my-page .profile-summary')).toContainText('김테스트');
@@ -11,12 +11,12 @@ test('root is self My Page, legacy alias remains, news and workflows stay reacha
  await page.screenshot({path:'docs/screenshots/issue51-home.png',fullPage:true});
  await page.goto('/me');await expect(page.getByRole('heading',{name:'마이페이지',exact:true})).toBeVisible();
  await page.goto('/leave');for(const href of ['/leave/request','/leave/requests','/leave/team-calendar','/leave/weekend-work','/leave/carryover'])await expect(page.locator(`nav[aria-label="휴가 업무 메뉴"] a[href="${href}"]`)).toBeVisible();
- await page.goto('/projects/me');await page.getByRole('navigation',{name:'나의 프로젝트 업무 메뉴'}).getByRole('link',{name:'커리어',exact:true}).click();await expect(page).toHaveURL(/\/career$/);
+ await page.goto('/');await page.getByRole('navigation',{name:'주 메뉴'}).getByRole('link',{name:'내 커리어',exact:true}).click();await expect(page).toHaveURL(/\/career$/);
  await page.goto('/?workspace=admin');await expect(page.getByRole('navigation',{name:'업무 모드'})).toHaveCount(0);expect((await page.goto('/admin/expenses?workspace=admin'))?.status()).toBe(404);
 });
 test('leader mode stays team scoped and CEO has ordered management plus own assets',async({page,context})=>{
  await loginAs(context,'leader');await page.goto('/');await page.getByRole('navigation',{name:'업무 모드'}).getByRole('link',{name:'관리 업무'}).click();await expect(page).toHaveURL(/\/leave\/approvals$/);
- await expect(page.getByRole('navigation',{name:'주 메뉴'}).getByRole('link')).toHaveText(['휴가관리','프로젝트관리']);
+ await expect(page.getByRole('navigation',{name:'주 메뉴'}).getByRole('link')).toHaveText(['휴가관리']);
  await expect(page.getByRole('navigation',{name:'휴가관리 업무 메뉴'}).getByRole('link',{name:'주말근무 검토'})).toBeVisible();expect((await page.goto('/admin/leave'))?.status()).toBe(404);expect((await page.goto('/admin/expenses'))?.status()).toBe(404);
  await loginAs(context,'ceo');await page.goto('/admin/employees');await expect(page.getByRole('navigation',{name:'주 메뉴'}).getByRole('link')).toHaveText(['직원관리','조직관리','휴가관리','경비관리','프로젝트관리','증명서 발급 관리','계약관리','자산관리','환경설정']);await page.screenshot({path:'docs/screenshots/issue51-admin.png',fullPage:true});
  await page.getByRole('navigation',{name:'업무 모드'}).getByRole('link',{name:'내 업무'}).click();await expect(page.locator('.my-page .profile-summary')).toContainText('대표자');await page.getByRole('navigation',{name:'주 메뉴'}).getByRole('link',{name:'자산',exact:true}).click();await expect(page).toHaveURL(/\/assets\/me$/);

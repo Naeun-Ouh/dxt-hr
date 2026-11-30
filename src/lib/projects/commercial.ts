@@ -1,0 +1,45 @@
+import {isUuid} from '../employees/validation';
+export const VAT={UNKNOWN:'VAT 미확정',INCLUDED:'VAT 포함',EXCLUDED:'VAT 별도',EXEMPT:'면세'} as const;
+export const VERIFICATION={UNKNOWN:'미확인',VERIFIED:'계약 확인',HISTORICAL:'과거 실적 참고'} as const;
+export type ContractRow={id:string;project_id?:string;title:string;contract_date:string|null;amount:string|null;currency:string|null;vat:keyof typeof VAT;verification:keyof typeof VERIFICATION;reference:string|null;version:number};
+export type MonthRow={id:string;assignment_id:string;month:string;mm:string|null;amount:string|null;currency:string|null;vat:keyof typeof VAT;reference:string|null;version:number};
+export type ProjectDocument={id:string;contract_id:string;version:number;filename:string;mime_type:string;byte_size:number;ready:boolean;uploaded_at:string};
+export const CONTRACT_COLUMNS='id,project_id,title,contract_date,amount,currency,vat,verification,reference,version';
+export const MONTH_COLUMNS='id,assignment_id,month,mm,amount,currency,vat,reference,version';
+export const DOCUMENT_COLUMNS='id,contract_id,version,filename,mime_type,byte_size,ready,uploaded_at';
+const decimal=/^(0|[1-9]\d{0,11})(\.\d{1,2})?$/;
+export function inputDecimal(value:unknown,mm=false):string|null{
+ if(value==null||value==='')return null;
+ if(typeof value!=='string'&&typeof value!=='number')throw new Error('숫자 형식을 확인해 주세요.');
+ const s=String(value).trim();
+ if(!(mm?/^(0|[1-9]\d{0,3})(\.\d{1,4})?$/:decimal).test(s))throw new Error(mm?'M/M은 소수 4자리까지 입력해 주세요.':'금액은 음수 없이 소수 2자리까지 입력해 주세요.');
+ return s;
+}
+export function sumAmounts(values:(string|null)[]):string{
+ const total=values.reduce((sum,value)=>{if(value===null)return sum;if(!decimal.test(value))throw new Error('Invalid amount');const [i,d='']=value.split('.');return sum+BigInt(i)*100n+BigInt(d.padEnd(2,'0'));},0n);
+ return `${total/100n}.${String(total%100n).padStart(2,'0')}`;
+}
+function date(value:unknown,nullable=true):string|null{
+ if(nullable&&(value==null||value===''))return null;
+ if(typeof value!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(value)||value<'1900-01-01'||Number.isNaN(Date.parse(value))||new Date(value).toISOString().slice(0,10)!==value)throw new Error('날짜를 확인해 주세요.');
+ return value;
+}
+function text(value:unknown,max:number,required=false):string|null{
+ if(value==null||value===''){if(required)throw new Error('필수 내용을 입력해 주세요.');return null;}
+ if(typeof value!=='string'||value.trim().length>max||(required&&!value.trim()))throw new Error('입력 내용 길이를 확인해 주세요.');
+ return value.trim()||null;
+}
+function identity(row:Record<string,unknown>){if(typeof row.id!=='string'||!isUuid(row.id)||!Number.isInteger(row.version)||Number(row.version)<0)throw new Error('행 식별 정보가 올바르지 않습니다.');return {id:row.id,version:Number(row.version)};}
+function monetary(row:Record<string,unknown>){const amount=inputDecimal(row.amount),currency=text(row.currency,3)?.toUpperCase()||null,vat=String(row.vat);if((currency&&!/^[A-Z]{3}$/.test(currency))||(amount!==null&&!currency)||!(vat in VAT))throw new Error('통화와 VAT 구분을 확인해 주세요.');return {amount,currency,vat:vat as keyof typeof VAT,reference:text(row.reference,1000)};}
+export function validateCommercial(contracts:unknown,months:unknown):{contracts:ContractRow[];months:MonthRow[]}{
+ if(!Array.isArray(contracts)||contracts.length>200||!Array.isArray(months)||months.length>500)throw new Error('계약은 200행, 월별 투입은 500행 이하로 저장해 주세요.');
+ const seen=new Set<string>(),keys=new Set<string>();
+ const checkedContracts=contracts.map((r:Record<string,unknown>)=>{const ident=identity(r);if(seen.has(ident.id))throw new Error('중복 행입니다.');seen.add(ident.id);const money=monetary(r),verification=String(r.verification);if(!(verification in VERIFICATION)||verification==='VERIFIED'&&(money.amount===null||money.vat==='UNKNOWN'||!money.reference))throw new Error('계약 확인 상태에는 금액·VAT·근거가 필요합니다.');return {...ident,...money,title:text(r.title,200,true)!,contract_date:date(r.contract_date),verification:verification as keyof typeof VERIFICATION};});
+ const checkedMonths=months.map((r:Record<string,unknown>)=>{const ident=identity(r),month=date(r.month,false)!;if(typeof r.assignment_id!=='string'||!isUuid(r.assignment_id)||!month.endsWith('-01'))throw new Error('투입 직원과 귀속월을 확인해 주세요.');const key=`${r.assignment_id}:${month}`;if(seen.has(ident.id)||keys.has(key))throw new Error('같은 투입의 월별 행이 중복됩니다.');seen.add(ident.id);keys.add(key);return {...ident,...monetary(r),assignment_id:r.assignment_id,month,mm:inputDecimal(r.mm,true)};});
+ return {contracts:checkedContracts,months:checkedMonths};
+}
+export function contractSummary(contracts:ContractRow[],year:string){
+ const rows=contracts.filter(c=>c.contract_date?.slice(0,4)===year),groups=new Map<string,{currency:string;vat:string;verification:string;amounts:(string|null)[];count:number}>();
+ for(const c of rows){const key=[c.currency||'미확정',c.vat,c.verification].join(':');const g=groups.get(key)||{currency:c.currency||'미확정',vat:c.vat,verification:c.verification,amounts:[],count:0};g.count++;g.amounts.push(c.amount);groups.set(key,g);}
+ return {contractCount:rows.length,projectCount:new Set(rows.map(c=>c.project_id)).size,unknownDate:contracts.filter(c=>!c.contract_date).length,groups:[...groups.values()].map(g=>({...g,total:sumAmounts(g.amounts),unknownAmount:g.amounts.filter(a=>a===null).length}))};
+}

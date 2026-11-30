@@ -403,3 +403,12 @@ uniqueness constraint. See `PHASE_4B_SOURCES_BIRTHDAY.md`.
 ## 프로젝트 이월 후보 검토
 
 `leave_carryover_case` (직원/연도 고유, 상태/version), append-only `leave_carryover_evidence`, `leave_carryover_review_event`. 원장 부여/차감 없음. [정책과 검증](PHASE_4B_CARRYOVER_REVIEW.md).
+
+## Issue #63 — Project and independent career additions
+
+- `project.archived_at`: preserve referenced official project identities.
+- `project_contract`, `assignment_month`: explicit nullable entered contract amounts/VAT/reference and monthly M/M/person amount, version checked atomic batch save. No inferred proration or financial calculation.
+- `project_contract_document`: private append-only versioned object metadata; service transport after CEO reauthorization, size/type/hash checks. `project_commercial_event` and `project_commercial_revision` preserve audit metadata and restricted revisions.
+- `career.project_id`/prior project name plus own dates: official assignment is optional legacy provenance, never synchronized. Existing linked records retain known dates as a one-time snapshot marked for review; unknowns remain unknown.
+- `career_profile`: bounded education/employment/certificate/tag arrays, first IT start, update request and self-confirmation version/timestamps. Official assignment and private HR records are not modified.
+- Four additive local migrations; actual application and import require separate approval. See `ISSUE_63_CAREER.md` and `ISSUE_63_MIGRATION_PREVIEW.md` for export and synthetic dry-run boundaries.
