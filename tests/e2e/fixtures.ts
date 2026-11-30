@@ -8,6 +8,7 @@ export const cases: Record<string, { roles: Role[]; capabilities?: ExplicitCapab
   privateCeo: { roles: ["CEO"], capabilities: ["PRIVATE_HR_ACCESS"] },
   combined: { roles: ["EMPLOYEE", "TEAM_LEADER", "EXPENSE_ADMIN", "IT_ADMIN"] },
   inactive: { roles: ["ADMIN"], status: "INACTIVE" }, unprovisioned: { roles: [] },
+  careerAdmin: {roles:["ADMIN"]},
 };
 export function idFor(name: string) { return `00000000-0000-4000-8000-${String(Object.keys(cases).indexOf(name) + 1).padStart(12, "0")}`; }
 export function tokenFor(name: string) {

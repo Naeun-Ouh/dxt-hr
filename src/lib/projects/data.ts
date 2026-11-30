@@ -16,8 +16,9 @@ async function allRows<T>(table: string, columns: string, employeeId?: string): 
   if (data.length<500) return rows;
  }
 }
-export async function projectData(manage = false) {
- const principal = await requireCapability(manage ? 'PROJECT_MANAGE' : 'EMPLOYEE_ACCESS');
+export async function projectData(_manage = false) {
+ void _manage; // Retain existing callers; every official-data request is now CEO-only.
+ const principal = await requireCapability('PROJECT_MANAGE');
  const client = await employeeClient();
  const {data: selfId, error} = await client.rpc('current_employee_id');
  if (error) throw new Error('Employee link unavailable');

@@ -15,7 +15,7 @@ export async function myPageData(){
  const [profile,departments,leave,projects,signatures,pendingCertificates,issuedCertificates,expense,assets]=await Promise.allSettled([
   getEmployee(id),organizations(),
   (async()=>{const r=await db.rpc('leave_sources',{p_employee:id,p_year:year});if(r.error)throw new Error('Leave unavailable');const sources=r.data as Source[];return {usable:sources.filter(s=>s.bucket!=='BIRTHDAY').reduce((n,s)=>n+Number(s.usable_balance),0),unverified:sources.some(s=>s.bucket!=='BIRTHDAY'&&!s.validity_confirmed&&Number(s.balance)>0)};})(),
-  count(db.from('project_assignment').select('id',{count:'exact'}).eq('employee_id',id).eq('status','ACTIVE').lte('start_date',today).gte('end_date',today).limit(1)),
+  count(db.from('career').select('id',{count:'exact'}).eq('employee_id',id).limit(1)),
   count(db.from('employment_contract').select('id',{count:'exact'}).eq('employee_id',id).in('status',['SENT','VIEWED']).limit(1)),
   count(db.from('hr_certificate').select('id',{count:'exact'}).eq('employee_id',id).in('status',['REQUESTED','APPROVED']).limit(1)),
   count(db.from('hr_certificate').select('id',{count:'exact'}).eq('employee_id',id).eq('status','ISSUED').limit(1)),

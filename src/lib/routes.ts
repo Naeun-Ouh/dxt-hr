@@ -10,6 +10,7 @@ export interface AppRoute {
 const employee = (path: string, title: string, group?: string, icon = "CircleX"): AppRoute => ({ path, title, group, icon, capability: "EMPLOYEE_ACCESS" });
 const managed = (path: string, title: string, capability: Capability, group: string, icon: string): AppRoute => ({ path, title, capability, group, icon });
 export const ROUTES: AppRoute[] = [
+  managed("/admin/career", "커리어 관리", "CAREER_PROFILE_READ", "관리", "Users2"),
   {path:"/admin/leave/simulation",title:"연차 산정 검토",capability:"LEAVE_MANAGE",icon:"CalendarCog"},
   {path:"/admin/leave/benefits",title:"대휴·이월 반영 검토",capability:"LEAVE_MANAGE",icon:"CalendarCog"},
   employee("/leave/carryover", "내 이월 검토", "휴가", "CalendarCheck"),
@@ -31,9 +32,9 @@ export const ROUTES: AppRoute[] = [
   employee("/contracts/me", "내 계약", "인사", "FolderLock"),
   employee("/career/new", "커리어 작성"),
   employee("/career/[id]/edit", "커리어 수정"),
-  employee("/projects/assignments/[id]", "내 투입 상세"),
-  employee("/projects/me", "내 프로젝트", "프로젝트", "FolderLock"),
-  managed("/projects/team", "팀 프로젝트 현황", "TEAM_PROJECT_READ", "프로젝트", "Users3"),
+  {path:"/projects/assignments/[id]",title:"투입 상세",capability:"PROJECT_MANAGE",icon:"FolderLock"},
+  managed("/projects/me", "내 프로젝트", "PROJECT_MANAGE", "프로젝트", "FolderLock"),
+  managed("/projects/team", "팀 프로젝트 현황", "PROJECT_MANAGE", "프로젝트", "Users3"),
   managed("/admin/resources", "인력 투입 현황", "PROJECT_MANAGE", "프로젝트", "Users3"),
   employee("/leave", "내 휴가", "휴가", "CalendarCheck"),
   employee("/leave/requests/[id]", "휴가 신청 상세"),

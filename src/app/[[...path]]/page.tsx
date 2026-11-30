@@ -1,3 +1,4 @@
+import {CareerWorkspaceScreen, CareerAdminScreen} from '@/components/career/screens';
 import {LeaveSimulationScreen} from '@/components/leave-simulation/screen';
 import {LeaveBenefitsScreen} from '@/components/leave-benefits/screen';
 import {MyPage} from '@/components/my-page/screen';
@@ -20,7 +21,7 @@ import { requireCapability } from "@/lib/auth/access";
 import { EmployeeList, EmployeeEditor, EmployeeDetail, HrPrivateScreen, OrganizationScreen } from "@/components/employees/screens";
 import type { SearchParams } from "@/lib/employees/data";
 import { resolveRoute } from "@/lib/routes";
-import { ProjectList, ProjectEditor, ProjectDetail, MyProjects, ResourceView, CareerScreen } from "@/components/projects/screens";
+import { ProjectList, ProjectEditor, ProjectDetail, MyProjects, ResourceView } from "@/components/projects/screens";
 import { ExpenseList, ExpenseEditor, ExpenseDetail, ExpenseImport } from "@/components/expenses/screens";
 import { AssetList,AssetEditor,VaultScreen } from "@/components/assets/screens";
 import { OperationsScreen,AnnouncementsScreen,FamilyScreen,BirthdayScreen } from "@/components/operations/screens";
@@ -80,9 +81,10 @@ export default async function ProtectedPage({ params, searchParams }: { params: 
     case "/projects/team": screen = <ResourceView team query={query}/>; break;
     case "/projects/me": screen = <MyProjects/>; break;
     case "/projects/assignments/[id]": screen = <MyProjects id={path[2]}/>; break;
-    case "/career": screen = <CareerScreen query={query}/>; break;
-    case "/career/new": screen = <CareerScreen create query={query}/>; break;
-    case "/career/[id]/edit": screen = <CareerScreen id={path[1]} query={query}/>; break;
+    case "/admin/career": screen = <CareerAdminScreen query={query}/>; break;
+    case "/career": screen = <CareerWorkspaceScreen query={query}/>; break;
+    case "/career/new": screen = <CareerWorkspaceScreen create query={query}/>; break;
+    case "/career/[id]/edit": screen = <CareerWorkspaceScreen id={path[1]} query={query}/>; break;
     case "/people": case "/admin/employees": screen = <EmployeeList admin={route.path.startsWith("/admin")} query={query} />; break;
     case "/admin/employees/new": screen = <EmployeeEditor principal={principal} />; break;
     case "/admin/employees/[id]/edit": screen = <EmployeeEditor id={path[2]} principal={principal} />; break;

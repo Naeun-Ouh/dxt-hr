@@ -1,0 +1,31 @@
+import {test,expect} from '@playwright/test';
+import {PDFDocument} from 'pdf-lib';
+import {loginAs} from './fixtures';
+const project='30000000-0000-4000-8000-000000000001';
+test('CEO commercial grid pastes exact inputs, previews Excel, stores versioned private documents and archives without deletion',async({page,context})=>{
+ await loginAs(context,'ceo');await page.goto(`/admin/projects/${project}`);
+ await page.getByRole('button',{name:'+ 계약 추가',exact:true}).click();
+ const title=page.getByLabel(/계약 \d+ 계약명/).last();
+ await title.evaluate((el)=>{const dt=new DataTransfer();dt.setData('text/plain','합성 CEO 계약\t2026-11-30\t123456.78\tKRW\tEXCLUDED\tVERIFIED\t합성 계약 확인');el.dispatchEvent(new ClipboardEvent('paste',{clipboardData:dt,bubbles:true,cancelable:true}));});
+ await expect(title).toHaveValue('합성 CEO 계약');await expect(page.getByLabel(/계약 \d+ 금액/).last()).toHaveValue('123456.78');
+ await page.getByRole('button',{name:'+ 월별 행 추가'}).click();await page.getByLabel(/월별 \d+ 귀속월/).last().fill('2026-06');await page.getByLabel(/월별 \d+ M\/M/).last().fill('0.25');await page.getByRole('button',{name:/일괄 저장/}).click();
+ await expect(page.getByRole('button',{name:'일괄 저장',exact:true})).toBeDisabled();await page.reload();await expect(page.getByLabel(/계약 \d+ 금액/).last()).toHaveValue('123456.78');await expect(page.getByLabel(/월별 \d+ M\/M/).last()).toHaveValue('0.25');
+ const template=await context.request.get(`/api/projects/${project}/excel?template=1`);expect(template.status()).toBe(200);expect(template.headers()['cache-control']).toBe('private, no-store');
+ const exported=await context.request.get(`/api/projects/${project}/excel`);expect(exported.status()).toBe(200);
+ await page.getByLabel('프로젝트 Excel 가져오기',{exact:true}).setInputFiles({name:'synthetic.xlsx',mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',buffer:await exported.body()});
+ await expect(page.getByRole('dialog',{name:'Excel 가져오기 미리보기'})).toBeVisible();await expect(page.getByRole('dialog')).toContainText('123456.78');await page.getByRole('button',{name:'작업표에 적용'}).click();
+ if(await page.getByRole('button',{name:/일괄 저장/}).isEnabled()){await page.getByRole('button',{name:/일괄 저장/}).click();await expect(page.getByRole('button',{name:'일괄 저장',exact:true})).toBeDisabled();}
+ const pdf=await PDFDocument.create();pdf.addPage();const bytes=Buffer.from(await pdf.save());
+ for(const name of ['synthetic-contract-v1.pdf','synthetic-contract-v2.pdf']){await page.getByLabel(/계약 \d+ 문서 추가/).last().setInputFiles({name,mimeType:'application/pdf',buffer:bytes});await expect(page.getByRole('link',{name:new RegExp(name.replaceAll('.','\\.'))})).toBeVisible();}
+ const download=await context.request.get(await page.getByRole('link',{name:/synthetic-contract-v1/}).getAttribute('href')||'');expect(download.status()).toBe(200);expect(download.headers()['cache-control']).toBe('private, no-store');expect(await download.body()).toEqual(bytes);
+ await page.screenshot({path:'docs/screenshots/issue63-project-commercial.png',fullPage:true});
+ const privatePath=await page.getByRole('link',{name:/synthetic-contract-v1/}).getAttribute('href');
+ await page.getByRole('button',{name:'프로젝트 보관',exact:true}).click();await expect(page.getByText('보관된 프로젝트',{exact:true})).toBeVisible();await expect(page.getByRole('button',{name:'+ 계약 추가'})).toHaveCount(0);await expect(page.getByRole('link',{name:/synthetic-contract-v1/})).toBeVisible();
+ await page.getByRole('button',{name:'보관 해제',exact:true}).click();await expect(page.getByRole('button',{name:'+ 계약 추가'})).toBeVisible();
+ await page.goto('/admin/projects?year=2026');await expect(page.getByRole('heading',{name:'2026년 계약 현황'})).toBeVisible();await expect(page.getByRole('cell',{name:'123456.78',exact:true})).toBeVisible();await page.screenshot({path:'docs/screenshots/issue63-project-summary.png',fullPage:true});
+ await loginAs(context,'admin');expect((await context.request.get(privatePath!)).status()).toBe(404);
+});
+test('all nonCEO roles denied commercial export, import preview, document download and session-switched save',async({page,context})=>{
+ for(const user of ['employee','leader','admin','designated','careerAdmin','expense','it','division']){await loginAs(context,user);expect((await context.request.get(`/api/projects/${project}/excel`)).status()).toBe(404);expect((await context.request.post(`/api/projects/${project}/excel`,{multipart:{file:{name:'fake.xlsx',mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',buffer:Buffer.from('fake')}}})).status()).toBe(404);expect((await context.request.get(`/api/projects/documents/${project}`)).status()).toBe(404);}
+ await loginAs(context,'ceo');await page.goto(`/admin/projects/${project}`);await page.getByRole('button',{name:'+ 계약 추가'}).click();await page.getByLabel(/계약 \d+ 계약명/).last().fill('권한 변경 후 차단');await loginAs(context,'employee');await page.getByRole('button',{name:/일괄 저장/}).click();await expect(page.getByRole('heading',{name:'페이지를 찾을 수 없습니다'})).toBeVisible();
+});

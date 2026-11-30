@@ -1,0 +1,10 @@
+import ExcelJS from 'exceljs';
+import type {CareerProfile,CareerRecord} from './types';
+export async function careerWorkbook(people:{id:string;name:string;title:string;hire_date:string}[],profiles:CareerProfile[],careers:CareerRecord[],catalog:{id:string;name:string}[]){
+ const book=new ExcelJS.Workbook(),profile=book.addWorksheet('인력 프로필'),projects=book.addWorksheet('선택 프로젝트 경력');
+ profile.addRow(['이름','직책','DXT 입사일','IT 경력 시작일','학력','이전 근무','자격증','역할','기술','본인 확인 시각']);
+ for(const p of people){const v=profiles.find(v=>v.employee_id===p.id);profile.addRow([p.name,p.title,p.hire_date,v?.first_it_start||'미확인',v?.education.join('\n')||'',v?.prior_employment.join('\n')||'',v?.certificates.join('\n')||'',v?.role_tags.join(', ')||'',v?.skill_tags.join(', ')||'',v?.confirmed_at||'미확인']);}
+ projects.addRow(['이름','경력 구분','프로젝트','본인 시작일','본인 종료일','직무','역할','수행 업무','기술','검토']);
+ for(const c of careers)projects.addRow([people.find(p=>p.id===c.employee_id)?.name||'',c.source_kind==='DXT'?'DXT':'이전 경력',c.source_kind==='DXT'?catalog.find(p=>p.id===c.project_id)?.name||'미확인':c.prior_project_name,c.start_date||'미확인',c.end_date||'미기재',c.job_function,c.role,c.responsibilities,c.skills.join(', '),c.needs_review?'확인 필요':'본인 작성']);
+ for(const sheet of book.worksheets){sheet.columns.forEach(c=>c.width=24);sheet.views=[{state:'frozen',ySplit:1}];}return book.xlsx.writeBuffer();
+}

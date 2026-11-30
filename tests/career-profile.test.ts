@@ -1,0 +1,38 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {randomUUID} from 'node:crypto';
+import {projectDatabase,careerId,projectId,assignmentId,colleagueId} from './project-fixture';
+import {asUser,personId} from './domain-fixture';
+import {idFor} from './e2e/fixtures';
+import ExcelJS from 'exceljs';
+import {careerWorkbook} from '../src/lib/career/export';
+import {elapsedMonths} from '../src/lib/career/types';
+const values={project_id:projectId,prior_project_name:'',source_kind:'DXT',start_date:'2020-01-01',end_date:'2020-03-01',job_function:'',role:'',responsibilities:'',skills:[]};
+const profile={first_it_start:'2010-01-01',education:['TEST 대학'],prior_employment:['TEST 이전 회사'],certificates:[],role_tags:['분석'],skill_tags:['SQL']};
+async function database(){const db=await projectDatabase();for(const file of ['20261130023630_project_career_access.sql','20261130023712_independent_career_profiles.sql'])await db.exec(readFileSync('supabase/migrations/'+file,'utf8'));return db;}
+test('independent career preserves legacy snapshot, owns dates, atomic batch and profile confirmation',async()=>{const db=await database();try{
+ const before=(await db.query('select * from project_assignment order by id')).rows;
+ const old=(await asUser(db,'employee',tx=>tx.query<{needs_review:boolean;project_id:string}>('select * from career where id=$1',[careerId]))).rows[0];assert.equal(old.needs_review,true);assert.equal(old.project_id,projectId);
+ await asUser(db,'employee',tx=>tx.query('select save_career($1,$2,1)',[careerId,values]));const created=randomUUID();await asUser(db,'employee',tx=>tx.query('select save_career_batch($1)',[[{id:created,version:0,values:{...values,source_kind:'PRIOR',project_id:null,prior_project_name:'TEST 이전 경력'}}]]));
+ assert.deepEqual((await db.query('select * from project_assignment order by id')).rows,before);assert.equal((await db.query<{assignment_id:string|null}>('select assignment_id from career where id=$1',[created])).rows[0].assignment_id,null);
+ await assert.rejects(asUser(db,'employee',tx=>tx.query('select save_career_batch($1)',[[{id:randomUUID(),version:0,values},{id:randomUUID(),version:0,values:{...values,start_date:null}}]])));
+ assert.equal((await db.query<{n:number}>('select count(*) n from career where employee_id=$1',[personId])).rows[0].n,2);
+ await assert.rejects(asUser(db,'employee',tx=>tx.query('select save_career_workspace($1,$2,$3)',[profile,3,[{id:randomUUID(),version:0,values:{...values,start_date:null}}]])));assert.equal((await db.query<{first_it_start:string|null}>('select first_it_start from career_profile where employee_id=$1',[personId])).rows[0].first_it_start,null);
+ const p=(await db.query<{version:number}>('select version from career_profile where employee_id=$1',[personId])).rows[0];await asUser(db,'employee',tx=>tx.query('select save_career_profile($1,$2)',[profile,p.version]));await asUser(db,'employee',tx=>tx.query('select confirm_career_profile($1)',[p.version+1]));assert.ok((await db.query<{confirmed_at:string|null}>('select confirmed_at from career_profile where employee_id=$1',[personId])).rows[0].confirmed_at);
+ await asUser(db,'employee',tx=>tx.query('select save_career($1,$2,2)',[careerId,values]));assert.equal((await db.query<{confirmed_at:string|null}>('select confirmed_at from career_profile where employee_id=$1',[personId])).rows[0].confirmed_at,null);
+ await assert.rejects(asUser(db,'employee',tx=>tx.query('select save_career($1,$2,2)',[careerId,values])));
+ await assert.rejects(asUser(db,'employee',tx=>tx.query('select save_career($1,$2,0)',[randomUUID(),{...values,assignment_id:assignmentId}])));
+}finally{await db.close();}});
+test('career own RLS, explicit grants only, forged identities and admin edits denied',async()=>{const db=await database();try{
+ await asUser(db,'employee',tx=>tx.query("select save_career_workspace($1,0,'null'::jsonb)",[profile]));
+ for(const role of ['leader','admin','ceo','it','expense','division']){assert.equal((await asUser(db,role,tx=>tx.query('select * from career where employee_id=$1',[personId]))).rows.length,0);assert.equal((await asUser(db,role,tx=>tx.query('select * from career_profile where employee_id=$1',[personId]))).rows.length,0);await assert.rejects(asUser(db,role,tx=>tx.query('select save_career($1,$2,1)',[careerId,values])));await assert.rejects(asUser(db,role,tx=>tx.query('select request_career_update($1)',[personId])));}
+ assert.equal((await asUser(db,'employee',tx=>tx.query('select * from career where employee_id=$1',[colleagueId]))).rows.length,0);
+ await assert.rejects(asUser(db,'employee',tx=>tx.query('select save_career_profile($1,2)',[{...profile,employee_id:colleagueId}])));
+ await assert.rejects(asUser(db,'employee',tx=>tx.query("update career_profile set confirmed_at=now() where employee_id=$1",[personId])));
+ await db.query("update app_memberships set capabilities=array['CAREER_PROFILE_READ','CAREER_PROFILE_MANAGE'] where user_id=$1",[idFor('admin')]);assert.equal((await asUser(db,'admin',tx=>tx.query('select * from career_profile'))).rows.length,1);await asUser(db,'admin',tx=>tx.query('select request_career_update($1)',[personId]));assert.ok((await db.query<{update_requested_at:string|null}>('select update_requested_at from career_profile')).rows[0].update_requested_at);
+ await assert.rejects(asUser(db,'admin',tx=>tx.query('select save_career($1,$2,1)',[careerId,values])));
+ await db.query("update app_memberships set capabilities='{}' where user_id=$1",[idFor('admin')]);assert.equal((await asUser(db,'admin',tx=>tx.query('select * from career_profile'))).rows.length,0);
+ await assert.rejects(db.transaction(async tx=>{await tx.exec('set local role anon');await tx.query('select save_career_batch($1)',[[]]);}));
+}finally{await db.close();}});
+test('career Excel contains selected profile fields only and elapsed months is explicitly elapsed time',async()=>{assert.equal(elapsedMonths('2020-01-31','2020-02-28'),0);assert.equal(elapsedMonths(null,'2026-01-01'),null);assert.equal(elapsedMonths('invalid','2026-01-01'),null);const buffer=await careerWorkbook([{id:personId,name:'TEST 직원',title:'개발자',hire_date:'2025-01-01'}],[],[],[]);assert.ok(buffer.byteLength>0);const book=new ExcelJS.Workbook();await book.xlsx.load(buffer);assert.deepEqual(book.worksheets.map(s=>s.name),['인력 프로필','선택 프로젝트 경력']);assert.equal(book.getWorksheet('선택 프로젝트 경력')!.rowCount,1);assert.equal(book.getWorksheet('인력 프로필')!.getCell('D2').value,'미확인');});
