@@ -1,3 +1,8 @@
+/**
+ * [업무 안내 · Issue #67]
+ * 권한에 따른 메뉴·화면 진입과 공통 작업 공간: 가상 입력의 정상 결과와 권한·오류 결과를 비교한다. 운영 원본이나 실제 지급을 사용하지 않는다.
+ * 관련 정책: #26, #62, #67 (월별 증빙·지급 잠금·LEGACY 원본 보존). 오류·예외는 호출자에게 전달하며 접근 범위를 넓혀 해결하지 않는다.
+ */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -7,9 +12,11 @@ import {asUser,personId} from './domain-fixture';
 import {claimId,otherClaimId,receiptId,itemId,currentMonth,expenseValues} from './expense-fixture';
 import {applyRoute,inCategory,routeValues,type RoutePreset} from '../src/lib/expenses/routes';
 import {blankRow,changePurpose,writableItem} from '../src/lib/expenses/grid';
+/** database: 가상 입력의 정상 결과와 권한·오류 결과를 비교한다. 운영 원본이나 실제 지급을 사용하지 않는다. 관련 변경은 #26, #62, #67 (월별 증빙·지급 잠금·LEGACY 원본 보존) 및 호출부 테스트와 함께 확인한다. */
 async function database(){const db=await monthlyExpenseDatabase();await db.exec(readFileSync('supabase/migrations/20261126024427_expense_route_presets.sql','utf8'));return db;}
 type DB=Awaited<ReturnType<typeof database>>;
 const values={origin:'서울',destination:'부산',alias:'고객사',fuel_amount:30000,toll_amount:15000,active:true};
+/** save: 가상 입력의 정상 결과와 권한·오류 결과를 비교한다. 운영 원본이나 실제 지급을 사용하지 않는다. 관련 변경은 #26, #62, #67 (월별 증빙·지급 잠금·LEGACY 원본 보존) 및 호출부 테스트와 함께 확인한다. */
 const save=(db:DB,user:string,id:string|null=null,version=0,value:unknown=values)=>asUser(db,user,tx=>tx.query<{id:string}>('select save_expense_route_preset($1,$2,$3) id',[id,version,JSON.stringify(value)]));
 test('route ownership is auth derived; cross-user/admin/leader/anon and direct writes cannot read or mutate personal presets',async()=>{
  const db=await database();try{

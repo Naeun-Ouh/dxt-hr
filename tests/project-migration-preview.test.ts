@@ -1,3 +1,8 @@
+/**
+ * [업무 안내 · Issue #67]
+ * 원본 보존과 데이터 이관 후보 검토: 가상 입력의 정상 결과와 권한·오류 결과를 비교한다. 운영 원본이나 실제 지급을 사용하지 않는다.
+ * 관련 정책: #63, #35, #67 (공식 투입과 개인 Career 독립). 오류·예외는 호출자에게 전달하며 접근 범위를 넓혀 해결하지 않는다.
+ */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import ExcelJS from 'exceljs';
@@ -8,6 +13,7 @@ import {execFile} from 'node:child_process';
 import {promisify} from 'node:util';
 import {HEADERS,previewProjectMigration,type Master} from '../src/lib/project-migration/dry-run';
 const master:Master={employees:[{id:'10000000-0000-4000-8000-000000000001',name:'Synthetic employee',sourceKeys:['E1']}],projects:[{id:'20000000-0000-4000-8000-000000000001',name:'Synthetic project',sourceKeys:['P1']}]};
+/** fixture: 가상 입력의 정상 결과와 권한·오류 결과를 비교한다. 운영 원본이나 실제 지급을 사용하지 않는다. 관련 변경은 #63, #35, #67 (공식 투입과 개인 Career 독립) 및 호출부 테스트와 함께 확인한다. */
 async function fixture(overrides?: (book:ExcelJS.Workbook)=>void){const book=new ExcelJS.Workbook();for(const [name,headers]of Object.entries(HEADERS)){const s=book.addWorksheet(name);s.addRow([...headers]);}
  book.getWorksheet('Sheet1')!.addRow(['T1','P1','Synthetic project','Synthetic customer','','','9007199254740993.25','KRW','']);
  book.getWorksheet('Sheet2')!.addRow(['A1','P1','Synthetic project','E1','Synthetic employee','2026-01-02','','2026-01','','','']);

@@ -1,3 +1,8 @@
+/**
+ * [업무 안내 · Issue #67]
+ * 근로계약·본인 서명·회사 직인: 화면의 업무 요청을 받아 검증 후 저장하고 결과 또는 복구 안내를 반환한다.
+ * 관련 정책: #35, #67 및 docs/PERMISSIONS.md. 오류·예외는 호출자에게 전달하며 접근 범위를 넓혀 해결하지 않는다.
+ */
 'use server';
 import { createHash,randomUUID } from 'node:crypto';
 import { revalidatePath } from 'next/cache';
@@ -9,16 +14,21 @@ import { can } from '../permissions';
 import { contractDetail } from './data';
 import { finalizeContract } from './storage';
 export interface ContractResult {error?:string;success?:string;id?:string}
+/** digest: 화면의 업무 요청을 받아 검증 후 저장하고 결과 또는 복구 안내를 반환한다. 관련 변경은 #35, #67 및 docs/PERMISSIONS.md 및 호출부 테스트와 함께 확인한다. */
 const digest=(body:string)=>createHash('sha256').update(body,'utf8').digest('hex');
+/** bodyFrom: 화면의 업무 요청을 받아 검증 후 저장하고 결과 또는 복구 안내를 반환한다. 관련 변경은 #35, #67 및 docs/PERMISSIONS.md 및 호출부 테스트와 함께 확인한다. */
 const bodyFrom=(form:FormData)=>{const value=String(form.get('body')||'').trim();if(!value||value.length>30000||/[\x00-\x08\x0B\x0C\x0E-\x1F]/.test(value))throw new Error('Invalid body');return value;};
+/** saveTemplate: 화면의 업무 요청을 받아 검증 후 저장하고 결과 또는 복구 안내를 반환한다. 관련 변경은 #35, #67 및 docs/PERMISSIONS.md 및 호출부 테스트와 함께 확인한다. */
 export async function saveTemplate(_state:ContractResult,form:FormData):Promise<ContractResult>{
  await requireCapability('EMPLOYMENT_CONTRACT_PRIVATE_ACCESS');
  try{const id=randomUUID(),body=bodyFrom(form),name=String(form.get('name')||'').trim();if(!name||name.length>120)throw new Error('Invalid name');const db=await employeeClient();const {error}=await db.rpc('create_contract_template',{p_id:id,p_name:name,p_body:encryptHr(body,`contract-template:${id}`)});if(error)throw error;revalidatePath('/admin/contracts');return {success:'새 양식 버전이 저장되었습니다.'};}catch{return {error:'양식을 저장하지 못했습니다. 입력과 권한을 확인해 주세요.'};}
 }
+/** createContracts: 화면의 업무 요청을 받아 검증 후 저장하고 결과 또는 복구 안내를 반환한다. 관련 변경은 #35, #67 및 docs/PERMISSIONS.md 및 호출부 테스트와 함께 확인한다. */
 export async function createContracts(_state:ContractResult,form:FormData):Promise<ContractResult>{
  await requireCapability('EMPLOYMENT_CONTRACT_PRIVATE_ACCESS');
  try{const body=bodyFrom(form),ids=[...new Set(form.getAll('employee_id').map(String))];if(!ids.length||ids.length>100||ids.some(id=>!isUuid(id)))throw new Error('Invalid employees');const items=ids.map(employee_id=>{const id=randomUUID();return {id,employee_id,body:encryptHr(body,`contract:${id}:1`),hash:digest(body)};});const template=String(form.get('template_id')||'');if(template&&!isUuid(template))throw new Error('Invalid template');const db=await employeeClient();const {error}=await db.rpc('create_employment_contracts',{p_items:items,p_template:template||null});if(error)throw error;revalidatePath('/admin/contracts');return {success:`${items.length}건을 작성했습니다. 각 계약을 미리보기한 후 발송해 주세요.`,id:items[0].id};}catch{return {error:'계약을 생성하지 못했습니다. 직원 선택과 본문을 확인해 주세요.'};}
 }
+/** contractAction: 화면의 업무 요청을 받아 검증 후 저장하고 결과 또는 복구 안내를 반환한다. 관련 변경은 #35, #67 및 docs/PERMISSIONS.md 및 호출부 테스트와 함께 확인한다. */
 export async function contractAction(_state:ContractResult,form:FormData):Promise<ContractResult>{
  const principal=await requireCapability('EMPLOYEE_ACCESS');const id=String(form.get('id')||''),version=Number(form.get('version')),action=String(form.get('action')||'');
  if(!isUuid(id)||!Number.isSafeInteger(version)||version<1)return {error:'유효하지 않은 계약입니다.'};

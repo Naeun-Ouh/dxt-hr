@@ -1,3 +1,8 @@
+/**
+ * [업무 안내 · Issue #67]
+ * 직원 기본정보와 별도 보호되는 인사정보: 화면의 업무 요청을 받아 검증 후 저장하고 결과 또는 복구 안내를 반환한다.
+ * 관련 정책: #35, #67 및 docs/PERMISSIONS.md. 오류·예외는 호출자에게 전달하며 접근 범위를 넓혀 해결하지 않는다.
+ */
 "use server";
 import { randomUUID } from "node:crypto";
 import { redirect } from "next/navigation";
@@ -8,6 +13,7 @@ import { employeeClient, getEmployee, privateRecord, birthRecord } from "@/lib/e
 import { birthInput, employeeInput, isUuid, organizationInput, privateInput, ValidationError, versionFrom } from "@/lib/employees/validation";
 import { encryptHr, decryptHr } from "@/lib/employees/crypto-server";
 import { emptyPrivate, PRIVATE_FIELDS, type FormState, type PrivateValues } from "@/lib/employees/types";
+/** errorState: 화면의 업무 요청을 받아 검증 후 저장하고 결과 또는 복구 안내를 반환한다. 관련 변경은 #35, #67 및 docs/PERMISSIONS.md 및 호출부 테스트와 함께 확인한다. */
 function errorState(error: unknown): FormState {
   if (error instanceof ValidationError) return { error: error.message, fields: error.fields };
   const code = error && typeof error === "object" && "code" in error ? error.code : undefined;
@@ -17,6 +23,7 @@ function errorState(error: unknown): FormState {
   // Never return database/crypto error text: it can contain private input or ciphertext.
   return { error: "정보를 저장하지 못했습니다. 잠시 후 다시 시도해 주세요." };
 }
+/** saveEmployee: 화면의 업무 요청을 받아 검증 후 저장하고 결과 또는 복구 안내를 반환한다. 관련 변경은 #35, #67 및 docs/PERMISSIONS.md 및 호출부 테스트와 함께 확인한다. */
 export async function saveEmployee(id: string | null, _previous: FormState, form: FormData): Promise<FormState> {
   const principal = await requireCapability("EMPLOYEE_MANAGE", "/admin/employees");
   if (id && !isUuid(id)) return { error: "직원을 찾을 수 없습니다." };
@@ -41,6 +48,7 @@ export async function saveEmployee(id: string | null, _previous: FormState, form
   revalidatePath(`/admin/employees/${employeeId}/edit`); revalidatePath(`/admin/employees/${employeeId}/private`);
   redirect(`/admin/employees/${employeeId}?saved=1`);
 }
+/** savePrivate: 화면의 업무 요청을 받아 검증 후 저장하고 결과 또는 복구 안내를 반환한다. 관련 변경은 #35, #67 및 docs/PERMISSIONS.md 및 호출부 테스트와 함께 확인한다. */
 export async function savePrivate(id: string, _previous: FormState, form: FormData): Promise<FormState> {
   await requireCapability("PRIVATE_HR_ACCESS", `/admin/employees/${id}/private`);
   await getEmployee(id);
@@ -56,6 +64,7 @@ export async function savePrivate(id: string, _previous: FormState, form: FormDa
   revalidatePath(`/admin/employees/${id}/private`);
   redirect(`/admin/employees/${id}/private?saved=1`);
 }
+/** revealPrivate: 화면의 업무 요청을 받아 검증 후 저장하고 결과 또는 복구 안내를 반환한다. 관련 변경은 #35, #67 및 docs/PERMISSIONS.md 및 호출부 테스트와 함께 확인한다. */
 export async function revealPrivate(id: string): Promise<{ values?: PrivateValues; birth?: string; error?: string }> {
   await requireCapability("PRIVATE_HR_ACCESS", `/admin/employees/${id}/private`);
   await getEmployee(id);
@@ -68,6 +77,7 @@ export async function revealPrivate(id: string): Promise<{ values?: PrivateValue
     return { values, birth: date };
   } catch { return { error: "민감정보를 열람하지 못했습니다. 관리자에게 문의해 주세요." }; }
 }
+/** saveOrganization: 화면의 업무 요청을 받아 검증 후 저장하고 결과 또는 복구 안내를 반환한다. 관련 변경은 #35, #67 및 docs/PERMISSIONS.md 및 호출부 테스트와 함께 확인한다. */
 export async function saveOrganization(id: string | null, _previous: FormState, form: FormData): Promise<FormState> {
   await requireCapability("EMPLOYEE_MANAGE", "/organization");
   if (id && !isUuid(id)) return { error: "조직을 찾을 수 없습니다." };
@@ -84,6 +94,7 @@ export async function saveOrganization(id: string | null, _previous: FormState, 
   redirect("/organization?saved=1");
 }
 
+/** revealBirth: 화면의 업무 요청을 받아 검증 후 저장하고 결과 또는 복구 안내를 반환한다. 관련 변경은 #35, #67 및 docs/PERMISSIONS.md 및 호출부 테스트와 함께 확인한다. */
 export async function revealBirth(id: string): Promise<{ value?: string; error?: string }> {
   await requireCapability("EMPLOYEE_MANAGE", `/admin/employees/${id}/edit`);
   await getEmployee(id);

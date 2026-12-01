@@ -1,3 +1,8 @@
+/**
+ * [업무 안내 · Issue #67]
+ * 직원별 월 경비·증빙·지급 잠금: 공통 형식·설정·표현을 제공한다. 변경 시 호출 화면과 회귀 테스트의 호환성을 확인한다.
+ * 관련 정책: #26, #62, #67 (월별 증빙·지급 잠금·LEGACY 원본 보존). 오류·예외는 호출자에게 전달하며 접근 범위를 넓혀 해결하지 않는다.
+ */
 export const PURPOSES = { OVERTIME:'야근 식대', DINING:'회식', FUEL:'주유비', TOLL:'통행비', TAXI:'택시', TRAINING:'교육비', SUPPLIES:'소모품', OTHER:'기타' } as const;
 export type Purpose = keyof typeof PURPOSES;
 export const ACCOUNTS: Record<Purpose,string> = { OVERTIME:'복리후생비',DINING:'복리후생비',FUEL:'차량유지비',TOLL:'여비교통비',TAXI:'여비교통비',TRAINING:'교육훈련비',SUPPLIES:'소모품비',OTHER:'기타' };

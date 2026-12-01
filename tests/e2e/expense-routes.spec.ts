@@ -1,7 +1,13 @@
+/**
+ * [업무 안내 · Issue #67]
+ * 권한에 따른 메뉴·화면 진입과 공통 작업 공간: 가상 입력의 정상 결과와 권한·오류 결과를 비교한다. 운영 원본이나 실제 지급을 사용하지 않는다.
+ * 관련 정책: #26, #62, #67 (월별 증빙·지급 잠금·LEGACY 원본 보존). 오류·예외는 호출자에게 전달하며 접근 범위를 넓혀 해결하지 않는다.
+ */
 import {test,expect} from '@playwright/test';
 import {loginAs,tokenFor} from './fixtures';
 import {today} from '../../src/lib/expenses/validation';
 const date=new Date(today()+'T00:00:00Z');date.setUTCMonth(date.getUTCMonth()-5,1);const month=date.toISOString().slice(0,7);
+/** pdf: 가상 입력의 정상 결과와 권한·오류 결과를 비교한다. 운영 원본이나 실제 지급을 사용하지 않는다. 관련 변경은 #26, #62, #67 (월별 증빙·지급 잠금·LEGACY 원본 보존) 및 호출부 테스트와 함께 확인한다. */
 const pdf=(name:string)=>({name,mimeType:'application/pdf',buffer:Buffer.from('%PDF-1.4\nroute synthetic evidence\n%%EOF')});
 test('category working copy, saved route, snapshots, history and save-before-month-change preserve all edits',async({page,context})=>{
  test.setTimeout(90000);await loginAs(context,'employee');await page.goto(`/expenses?month=${month}`);

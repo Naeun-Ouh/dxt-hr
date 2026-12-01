@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# [업무 안내 · Issue #67]
+# 휴가 신청·승인·원장·근무일: 명시적으로 실행한 점검·변환 작업을 담당한다. 운영 적용은 별도 승인 범위다.
+# 관련 정책: #4, #35, #67 (원장·출근 근거·미확정 지급 금지). 오류·예외는 호출자에게 전달하며 접근 범위를 넓혀 해결하지 않는다.
 """Synthetic-only PostgreSQL multi-process RPC races; never accepts a remote DSN."""
 import argparse
 from datetime import datetime, timezone
@@ -18,10 +21,12 @@ MARKER = 'DXT_DISPOSABLE_LEAVE_RACE_DATABASE'
 BENEFIT_SHA = '2bd5e0c9fc284a49f555055b8393d867d8084fb1'
 BENEFIT_FILE = 'supabase/migrations/20261126045159_leave_benefit_review_apply.sql'
 
+# literal: 명시적으로 실행한 점검·변환 작업을 담당한다. 운영 적용은 별도 승인 범위다. 입력 오류 시 기존 결과를 확정하지 않는다.
 
 def literal(value):
     return "'" + str(value).replace("'", "''") + "'"
 
+# validate_target: 명시적으로 실행한 점검·변환 작업을 담당한다. 운영 적용은 별도 승인 범위다. 입력 오류 시 기존 결과를 확정하지 않는다.
 
 def validate_target(database, port):
     if not re.fullmatch(r'dxt_leave_race_[a-z0-9_]{1,40}', database):
@@ -30,6 +35,7 @@ def validate_target(database, port):
         raise ValueError('Use an explicit local unprivileged port')
 
 class Harness:
+    # __init__: 명시적으로 실행한 점검·변환 작업을 담당한다. 운영 적용은 별도 승인 범위다. 입력 오류 시 기존 결과를 확정하지 않는다.
     def __init__(self, args):
         validate_target(args.database, args.port)
         if not shutil.which('psql'):
@@ -40,18 +46,21 @@ class Harness:
                     '-p',str(args.port),'-U',args.user,'-d',args.database]
         self.children = []
         self.results = []
+    # sql: 명시적으로 실행한 점검·변환 작업을 담당한다. 운영 적용은 별도 승인 범위다. 입력 오류 시 기존 결과를 확정하지 않는다.
     def sql(self, sql):
         p = subprocess.run(self.cmd, input="set statement_timeout='15s';\n"+sql,
                            text=True,capture_output=True,env=self.env,timeout=20)
         if p.returncode:
             raise RuntimeError(p.stderr.strip())
         return p.stdout.strip()
+    # process: 명시적으로 실행한 점검·변환 작업을 담당한다. 운영 적용은 별도 승인 범위다. 입력 오류 시 기존 결과를 확정하지 않는다.
     def process(self, sql):
         p=subprocess.Popen(self.cmd,stdin=subprocess.PIPE,stdout=subprocess.PIPE,
                            stderr=subprocess.PIPE,text=True,bufsize=1,env=self.env)
         self.children.append(p)
         p.stdin.write(sql+'\n');p.stdin.flush()
         return p
+    # line: 명시적으로 실행한 점검·변환 작업을 담당한다. 운영 적용은 별도 승인 범위다. 입력 오류 시 기존 결과를 확정하지 않는다.
     def line(self,p,expected):
         # psql unaligned output contains just one readiness row before the blocking SQL.
         selector=selectors.DefaultSelector();selector.register(p.stdout,selectors.EVENT_READ)
@@ -65,15 +74,19 @@ class Harness:
                     if p.poll() is not None:break
             raise RuntimeError('Barrier not reached: '+expected)
         finally:selector.close()
+    # check: 명시적으로 실행한 점검·변환 작업을 담당한다. 운영 적용은 별도 승인 범위다. 입력 오류 시 기존 결과를 확정하지 않는다.
     def check(self, condition, message):
         if self.sql('select ('+condition+')::text;') != 'true':
             raise AssertionError(message)
+    # actor: 명시적으로 실행한 점검·변환 작업을 담당한다. 운영 적용은 별도 승인 범위다. 입력 오류 시 기존 결과를 확정하지 않는다.
     def actor(self, actor, sql):
         return ("set local role authenticated;select set_config('request.jwt.claim.sub',"+
                 literal(actor)+",true);select set_config('request.jwt.claims',"+
                 literal(json.dumps({'sub':actor,'role':'authenticated'}))+",true);"+sql)
+    # call: 명시적으로 실행한 점검·변환 작업을 담당한다. 운영 적용은 별도 승인 범위다. 입력 오류 시 기존 결과를 확정하지 않는다.
     def call(self,actor,sql):
         return self.sql('begin;'+self.actor(actor,sql)+';commit;').splitlines()[-1]
+    # race: 명시적으로 실행한 점검·변환 작업을 담당한다. 운영 적용은 별도 승인 범위다. 입력 오류 시 기존 결과를 확정하지 않는다.
     def race(self,label,actor,first,second,error):
         tag='dxt_race_'+uuid.uuid4().hex[:12];key=int(uuid.uuid4().hex[:12],16)
         controller=self.process(f"select pg_advisory_lock({key});\nselect 'CONTROL_READY';")
@@ -104,6 +117,7 @@ class Harness:
             raise AssertionError(label+': unexpected outcomes '+first_error+second_error)
         self.results.append({'scenario':label,'blocking_observed':True,'lock_evidence':observed,'winner_committed':True,
                              'contender':error or 'success'})
+    # close: 명시적으로 실행한 점검·변환 작업을 담당한다. 운영 적용은 별도 승인 범위다. 입력 오류 시 기존 결과를 확정하지 않는다.
     def close(self):
         for p in self.children:
             if p.poll() is None:p.terminate()
@@ -111,6 +125,7 @@ class Harness:
             try:p.wait(timeout=3)
             except subprocess.TimeoutExpired:p.kill();p.wait()
 
+# main: 명시적으로 실행한 점검·변환 작업을 담당한다. 운영 적용은 별도 승인 범위다. 입력 오류 시 기존 결과를 확정하지 않는다.
 
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
@@ -144,8 +159,10 @@ def main():
         source=str(uuid.uuid4())
         h.call(admin,f"select grant_leave_source('{source}','{emp}',2026,'ANNUAL',1,'SYNTHETIC race allowance',0)")
         calendar=h.sql('select version from holiday_year where year=2026;')
+        # request: 명시적으로 실행한 점검·변환 작업을 담당한다. 운영 적용은 별도 승인 범위다. 입력 오류 시 기존 결과를 확정하지 않는다.
         def request(day):
             rid=str(uuid.uuid4());h.call(owner,f"select submit_leave_benefit('{rid}','{day}','{day}','FULL_DAY','','',{calendar},'ANNUAL','')");return rid
+        # review: 명시적으로 실행한 점검·변환 작업을 담당한다. 운영 적용은 별도 승인 범위다. 입력 오류 시 기존 결과를 확정하지 않는다.
         def review(rid,version,action):
             return 'select review_leave('+literal(json.dumps([{'id':rid,'version':version}]))+','+literal(action)+",'SYNTHETIC race')"
         a,b=request('2026-11-23'),request('2026-11-24')
@@ -183,6 +200,7 @@ def main():
     finally:h.close()
 
 
+# run_benefits: 명시적으로 실행한 점검·변환 작업을 담당한다. 운영 적용은 별도 승인 범위다. 입력 오류 시 기존 결과를 확정하지 않는다.
 
 
 def run_benefits(h,owner,admin,emp,source):
@@ -201,6 +219,7 @@ def run_benefits(h,owner,admin,emp,source):
     v=version();undo=reverse(op,v,reason)
     h.race('duplicate benefit reversal exact replay',admin,undo,undo,None)
     h.check(f"(select count(*)=1 from leave_benefit_reversal where operation_id='{op}') and (select leave_source_balance(to_source)=0 from leave_benefit_operation where id='{op}')",'Duplicate benefit reversal')
+    # fresh_work: 명시적으로 실행한 점검·변환 작업을 담당한다. 운영 적용은 별도 승인 범위다. 입력 오류 시 기존 결과를 확정하지 않는다.
     def fresh_work(day):
         wid=str(uuid.uuid4());oid=str(uuid.uuid4())
         h.call(owner,f"select submit_weekend_work('{wid}','{day}',540,1080,60,null,'SYNTHETIC weekend evidence')")

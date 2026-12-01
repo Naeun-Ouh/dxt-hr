@@ -1,3 +1,8 @@
+/**
+ * [업무 안내 · Issue #67]
+ * 공식 투입 근거에 따른 이월 대상 검토: 허용된 업무 데이터로 화면과 입력을 구성한다. 화면에 숨기는 것만으로 접근을 허용하거나 차단하지 않는다.
+ * 관련 정책: #4, #35, #67 (원장·출근 근거·미확정 지급 금지). 오류·예외는 호출자에게 전달하며 접근 범위를 넓혀 해결하지 않는다.
+ */
 'use client';
 import {useState,useTransition} from 'react';
 import {useRouter} from 'next/navigation';
@@ -5,6 +10,7 @@ import {PageHeader,Button,DataTable,StatusTag,SummaryStrip,SummaryCard,Alert} fr
 import {Modal,WorkToolbar,SearchInput} from '@/components/ui/workspace';
 import {saveCarryover} from '@/lib/carryover/actions';
 import {REVIEW_STATES,carryoverGuidance,type CarryoverCase,type CarryoverEvidence,type CarryoverReview} from '@/lib/carryover/types';
+/** CarryoverWorkspace: 허용된 업무 데이터로 화면과 입력을 구성한다. 화면에 숨기는 것만으로 접근을 허용하거나 차단하지 않는다. 관련 변경은 #4, #35, #67 (원장·출근 근거·미확정 지급 금지) 및 호출부 테스트와 함께 확인한다. */
 export function CarryoverWorkspace({admin,cases,evidence,reviews,people,today}:{admin:boolean;cases:CarryoverCase[];evidence:CarryoverEvidence[];reviews:CarryoverReview[];people:{id:string;name:string;company_email:string}[];today:string}){
  const [search,setSearch]=useState(''),[year,setYear]=useState(today.slice(0,4)),[dialog,setDialog]=useState<'new'|CarryoverCase|null>(null),[editing,setEditing]=useState(false),[employee,setEmployee]=useState(''),[mode,setMode]=useState('MANUAL_RECONCILIATION'),[error,setError]=useState(''),[pending,start]=useTransition();const router=useRouter();
  const selected=typeof dialog==='object'&&dialog?cases.find(c=>c.id===dialog.id)||dialog:null;const name=(id:string)=>people.find(p=>p.id===id)?.name||'본인';const existing=selected||cases.find(c=>c.employee_id===employee&&c.year===Number(year));

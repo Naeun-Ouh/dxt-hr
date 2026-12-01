@@ -1,3 +1,8 @@
+/**
+ * [업무 안내 · Issue #67]
+ * 애플리케이션 실행과 통합 검증: 가상 입력의 정상 결과와 권한·오류 결과를 비교한다. 운영 원본이나 실제 지급을 사용하지 않는다.
+ * 관련 정책: #35, #67 및 docs/PERMISSIONS.md. 오류·예외는 호출자에게 전달하며 접근 범위를 넓혀 해결하지 않는다.
+ */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtemp, writeFile, readFile, stat, rm } from 'node:fs/promises';
@@ -9,6 +14,7 @@ import { legacyWorkbookFixture } from './legacy-workbook-fixture';
 const employee='10000000-0000-4000-8000-000000000001';
 const asset:SourceRow={key:'asset-1',sheet:'Assets',row:2,employeeKey:'a',asset:{type:'NOTEBOOK',status:'IN_USE',manufacturer:'TEST',model:'TEST',serial_number:'SECRET-SERIAL'},history:[{employeeKey:'a',start:'2026-01-01',end:null}]};
 const expense:SourceRow={key:'expense-1',sheet:'Expenses',row:2,employeeKey:'a',expense:{id:'source-1',version:0,usage_date:'2026-01-02',expense_type:'OTHER',merchant:'PRIVATE MERCHANT',description:'PRIVATE DESCRIPTION',account_category:'기타',amount:271818,payment_method:'CASH',evidence_type:'현금영수증',project_id:null,trip_context:'',notes:'PRIVATE NOTES',attachment_id:'',attendees:[]}};
+/** setup: 가상 입력의 정상 결과와 권한·오류 결과를 비교한다. 운영 원본이나 실제 지급을 사용하지 않는다. 관련 변경은 #35, #67 및 docs/PERMISSIONS.md 및 호출부 테스트와 함께 확인한다. */
 function setup(rows:SourceRow[]=[asset,expense]){const bytes=Buffer.from(JSON.stringify(rows));const mapping:Mapping={version:'review-v1',reviewedSourceSha256:sha256(bytes),asOf:'2026-01-31',employees:{a:employee},expected:{records:rows.length,assets:rows.filter(r=>r.asset).length,expenseAmount:rows.reduce((s,r)=>s+(Number.isSafeInteger(r.expense?.amount)?r.expense!.amount:0),0),historyPeriods:rows.reduce((s,r)=>s+(r.history?.length??0),0)},exclusions:[]};return {bytes,mapping};}
 test('offline manifest is deterministic, reconciled, and contains no employee identity or payload',()=>{
  const {bytes,mapping}=setup();const report=dryRun(bytes,readRows(JSON.parse(bytes.toString())),readMapping(mapping));

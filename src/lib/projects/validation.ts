@@ -1,6 +1,12 @@
+/**
+ * [업무 안내 · Issue #67]
+ * 대표자 전용 공식 프로젝트·계약·투입 정보: 입력 자료를 업무 규칙으로 계산·검증한다. 원본이 없으면 임의의 정상값을 만들지 않는다.
+ * 관련 정책: #63, #35, #67 (공식 투입과 개인 Career 독립). 오류·예외는 호출자에게 전달하며 접근 범위를 넓혀 해결하지 않는다.
+ */
 import { isUuid, validDate, ValidationError } from '../employees/validation';
 import { STATUSES } from './types';
 export type Kind = 'project' | 'assignment' | 'career';
+/** projectInput: 입력 자료를 업무 규칙으로 계산·검증한다. 원본이 없으면 임의의 정상값을 만들지 않는다. 관련 변경은 #63, #35, #67 (공식 투입과 개인 Career 독립) 및 호출부 테스트와 함께 확인한다. */
 export function projectInput(kind: Kind, form: FormData) {
  const fields: Record<string,string> = {}, values: Record<string, string | string[]> = {};
  const required = kind === 'project' ? ['customer_name','name','start_date','current_end_date','pm_employee_id','work_location','status'] : kind === 'assignment' ? ['project_id','employee_id','start_date','end_date','role','status'] : ['assignment_id','job_function','role','responsibilities'];

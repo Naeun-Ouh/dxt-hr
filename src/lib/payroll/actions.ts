@@ -1,3 +1,8 @@
+/**
+ * [업무 안내 · Issue #67]
+ * 별도 권한으로 보호되는 급여·상여·인상 기록: 화면의 업무 요청을 받아 검증 후 저장하고 결과 또는 복구 안내를 반환한다.
+ * 관련 정책: #67, #35 (별도 급여 권한·실제 지급 금지). 오류·예외는 호출자에게 전달하며 접근 범위를 넓혀 해결하지 않는다.
+ */
 'use server';
 /** 사용자 입력을 검증·암호화한 후 DB 권한/중복 검사에 맡긴다. 지급 실행이나 직원 권한 부여 기능이 아니다. */
 import {revalidatePath} from 'next/cache';
@@ -5,6 +10,7 @@ import {requireCapability} from '../auth/access';
 import {employeeClient} from '../employees/data';
 import {decryptHr,encryptHr} from '../employees/crypto-server';
 import {validatePayroll} from './validation';
+/** savePayroll: 화면의 업무 요청을 받아 검증 후 저장하고 결과 또는 복구 안내를 반환한다. 관련 변경은 #67, #35 (별도 급여 권한·실제 지급 금지) 및 호출부 테스트와 함께 확인한다. */
 export async function savePayroll(form:FormData):Promise<{error?:string;ok?:boolean}>{
  await requireCapability('PAYROLL_READ');await requireCapability('PAYROLL_MANAGE');
  let p;try{p=validatePayroll(Object.fromEntries([...form.entries()].map(([k,v])=>[k,typeof v==='string'?v:''])));}catch(e){return {error:e instanceof Error?e.message:'입력 확인이 필요합니다.'};}

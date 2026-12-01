@@ -1,3 +1,8 @@
+/**
+ * [업무 안내 · Issue #67]
+ * 입퇴사·공지·경조사 운영: 허용된 업무 데이터로 화면과 입력을 구성한다. 화면에 숨기는 것만으로 접근을 허용하거나 차단하지 않는다.
+ * 관련 정책: #35, #67 및 docs/PERMISSIONS.md. 오류·예외는 호출자에게 전달하며 접근 범위를 넓혀 해결하지 않는다.
+ */
 'use client';
 import {useState} from 'react';
 import Link from 'next/link';
@@ -6,6 +11,7 @@ import {WorkToolbar,SearchInput} from '@/components/ui/workspace';
 import {lifecycleReadiness,type LifecycleTask} from '@/lib/operations/lifecycle';
 import type {OperationCase} from '@/lib/operations/types';
 import type {Person} from '@/lib/operations/data';
+/** LifecycleWorkspace: 허용된 업무 데이터로 화면과 입력을 구성한다. 화면에 숨기는 것만으로 접근을 허용하거나 차단하지 않는다. 관련 변경은 #35, #67 및 docs/PERMISSIONS.md 및 호출부 테스트와 함께 확인한다. */
 export function LifecycleWorkspace({records,people,tasks,today}:{records:OperationCase[];people:Person[];tasks:LifecycleTask[];today:string}){
  const [search,setSearch]=useState(''),[kind,setKind]=useState('ALL'),[status,setStatus]=useState('OPEN');
  const person=(id:string)=>people.find(p=>p.id===id);

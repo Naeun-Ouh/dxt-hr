@@ -1,3 +1,8 @@
+/**
+ * [업무 안내 · Issue #67]
+ * 애플리케이션 실행과 통합 검증: 가상 입력의 정상 결과와 권한·오류 결과를 비교한다. 운영 원본이나 실제 지급을 사용하지 않는다.
+ * 관련 정책: #26, #62, #67 (월별 증빙·지급 잠금·LEGACY 원본 보존). 오류·예외는 호출자에게 전달하며 접근 범위를 넓혀 해결하지 않는다.
+ */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
@@ -12,8 +17,11 @@ import {cardValues,cardLabel} from '../src/lib/expenses/cards';
 import {parseWorkbook,templateWorkbook,exportWorkbook} from '../src/lib/expenses/workbook';
 const values={issuer:'현대카드',nickname:'경비용',last4:'0123',active:true};
 type DB=Awaited<ReturnType<typeof monthlyExpenseDatabase>>;
+/** register: 가상 입력의 정상 결과와 권한·오류 결과를 비교한다. 운영 원본이나 실제 지급을 사용하지 않는다. 관련 변경은 #26, #62, #67 (월별 증빙·지급 잠금·LEGACY 원본 보존) 및 호출부 테스트와 함께 확인한다. */
 const register=async(db:DB,user='employee',v=values)=> (await asUser(db,user,tx=>tx.query<{id:string}>('select save_expense_payment_card(null,0,$1) id',[JSON.stringify(v)]))).rows[0].id;
+/** update: 가상 입력의 정상 결과와 권한·오류 결과를 비교한다. 운영 원본이나 실제 지급을 사용하지 않는다. 관련 변경은 #26, #62, #67 (월별 증빙·지급 잠금·LEGACY 원본 보존) 및 호출부 테스트와 함께 확인한다. */
 const update=(db:DB,id:string,version:number,v:unknown,user='employee')=>asUser(db,user,tx=>tx.query('select save_expense_payment_card($1,$2,$3)',[id,version,JSON.stringify(v)]));
+/** save: 가상 입력의 정상 결과와 권한·오류 결과를 비교한다. 운영 원본이나 실제 지급을 사용하지 않는다. 관련 변경은 #26, #62, #67 (월별 증빙·지급 잠금·LEGACY 원본 보존) 및 호출부 테스트와 함께 확인한다. */
 const save=(db:DB,card:string|null,version=1,claim=claimId,extra={})=>asUser(db,'employee',tx=>tx.query("select save_expense_grid($1,$2,$3,$4,'[]','')",[claim,currentMonth+'-01',version,JSON.stringify([{...expenseValues,version,payment_card_id:card,...extra}])]));
 test('card RLS and RPC derive identity, deny cross-user CRUD, anonymous/direct writes and unknown sensitive fields',async()=>{
  const db=await monthlyExpenseDatabase();try{

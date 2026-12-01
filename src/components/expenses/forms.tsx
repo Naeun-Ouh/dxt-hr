@@ -1,12 +1,21 @@
+/**
+ * [업무 안내 · Issue #67]
+ * 직원별 월 경비·증빙·지급 잠금: 허용된 업무 데이터로 화면과 입력을 구성한다. 화면에 숨기는 것만으로 접근을 허용하거나 차단하지 않는다.
+ * 관련 정책: #26, #62, #67 (월별 증빙·지급 잠금·LEGACY 원본 보존). 오류·예외는 호출자에게 전달하며 접근 범위를 넓혀 해결하지 않는다.
+ */
 'use client';
 import {checkExpenseUpload} from '@/lib/expenses/transport';
 import { useActionState, useId, useState, startTransition, type ReactNode, type FormEvent } from 'react';
 import { saveExpense, changeExpenseStatus, importExpenses } from '@/app/actions/expenses';
 import { PURPOSES, type Claim, type ExpenseState, type Item, type Purpose } from '@/lib/expenses/types';
 import { monthAge, today } from '@/lib/expenses/validation';
+/** Field: 허용된 업무 데이터로 화면과 입력을 구성한다. 화면에 숨기는 것만으로 접근을 허용하거나 차단하지 않는다. 관련 변경은 #26, #62, #67 (월별 증빙·지급 잠금·LEGACY 원본 보존) 및 호출부 테스트와 함께 확인한다. */
 function Field({label,children}:{label:string;children:(id:string)=>ReactNode}) {const id=useId();return <div className="field"><label htmlFor={id}>{label}</label>{children(id)}</div>;}
+/** submit: 허용된 업무 데이터로 화면과 입력을 구성한다. 화면에 숨기는 것만으로 접근을 허용하거나 차단하지 않는다. 관련 변경은 #26, #62, #67 (월별 증빙·지급 잠금·LEGACY 원본 보존) 및 호출부 테스트와 함께 확인한다. */
 function submit(dispatch:(form:FormData)=>void) {return (event:FormEvent<HTMLFormElement>)=>{event.preventDefault();const form=new FormData(event.currentTarget);try{checkExpenseUpload(form);}catch(e){const input=event.currentTarget.querySelector<HTMLInputElement>('input[type=file]');if(input){input.setCustomValidity((e as Error).message);input.reportValidity();event.currentTarget.addEventListener('change',()=>input.setCustomValidity(''),{once:true});}return;}const button=(event.nativeEvent as SubmitEvent).submitter as HTMLButtonElement|null;if(button?.name)form.set(button.name,button.value);startTransition(()=>dispatch(form));};}
+/** ErrorMessage: 허용된 업무 데이터로 화면과 입력을 구성한다. 화면에 숨기는 것만으로 접근을 허용하거나 차단하지 않는다. 관련 변경은 #26, #62, #67 (월별 증빙·지급 잠금·LEGACY 원본 보존) 및 호출부 테스트와 함께 확인한다. */
 const ErrorMessage=({state}:{state:ExpenseState})=>state.error?<p className="form-error" role="alert">{state.error}</p>:null;
+/** ExpenseForm: 허용된 업무 데이터로 화면과 입력을 구성한다. 화면에 숨기는 것만으로 접근을 허용하거나 차단하지 않는다. 관련 변경은 #26, #62, #67 (월별 증빙·지급 잠금·LEGACY 원본 보존) 및 호출부 테스트와 함께 확인한다. */
 export function ExpenseForm({claim,item,employees,projects}:{claim?:Claim;item?:Item;employees:{id:string;name:string;company_email:string}[];projects:{id:string;name:string}[]}) {
  const [state,action,pending]=useActionState(saveExpense.bind(null,claim?.id||null,item?.id||null),{});
  const [type,setType]=useState<Purpose>(item?.expense_type||'OVERTIME'),[date,setDate]=useState(item?.usage_date||today()),[amount,setAmount]=useState(item?.amount||''),[project,setProject]=useState(item?.project_id||'');
@@ -29,10 +38,12 @@ export function ExpenseForm({claim,item,employees,projects}:{claim?:Claim;item?:
  <button className="button primary" disabled={pending}>{pending?'저장 중…':'저장'}</button>
  </form>;
 }
+/** ClaimAction: 허용된 업무 데이터로 화면과 입력을 구성한다. 화면에 숨기는 것만으로 접근을 허용하거나 차단하지 않는다. 관련 변경은 #26, #62, #67 (월별 증빙·지급 잠금·LEGACY 원본 보존) 및 호출부 테스트와 함께 확인한다. */
 export function ClaimAction({claim,action}:{claim:Claim;action:'SUBMIT'|'LOCK'|'PAY'}) {
  const [state,dispatch,pending]=useActionState(changeExpenseStatus.bind(null,claim.id,action),{});
  return <form onSubmit={submit(dispatch)} className="expense-claim-action"><input type="hidden" name="version" value={claim.version}/><ErrorMessage state={state}/>{action==='SUBMIT'&&<Field label="소급 청구 사유 (2개월 이상 필수)">{id=><textarea id={id} name="late_reason" maxLength={2000} defaultValue={claim.late_reason} required={monthAge(claim.usage_month)>=2}/>}</Field>}<button className="button primary" disabled={pending}>{action==='SUBMIT'?'월 경비 제출':action==='LOCK'?'지급 기간 잠금':'지급 완료 처리'}</button></form>;
 }
+/** ImportForm: 허용된 업무 데이터로 화면과 입력을 구성한다. 화면에 숨기는 것만으로 접근을 허용하거나 차단하지 않는다. 관련 변경은 #26, #62, #67 (월별 증빙·지급 잠금·LEGACY 원본 보존) 및 호출부 테스트와 함께 확인한다. */
 export function ImportForm() {
  const [state,dispatch,pending]=useActionState(importExpenses,{});const preview=state.preview;
  const errorRows=new Set(preview?.problems.filter(p=>p.severity==='ERROR').map(p=>p.origin||p.code));

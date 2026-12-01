@@ -1,7 +1,13 @@
+/**
+ * [업무 안내 · Issue #67]
+ * 권한에 따른 메뉴·화면 진입과 공통 작업 공간: 가상 입력의 정상 결과와 권한·오류 결과를 비교한다. 운영 원본이나 실제 지급을 사용하지 않는다.
+ * 관련 정책: #35, #67 및 docs/PERMISSIONS.md. 오류·예외는 호출자에게 전달하며 접근 범위를 넓혀 해결하지 않는다.
+ */
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { can, capabilitiesFor, parseMembership, ROLES, type Principal, type Role } from "../src/lib/permissions";
 import { navigationFor, resolveRoute, ROUTES, safeReturnPath } from "../src/lib/routes";
+/** person: 가상 입력의 정상 결과와 권한·오류 결과를 비교한다. 운영 원본이나 실제 지급을 사용하지 않는다. 관련 변경은 #35, #67 및 docs/PERMISSIONS.md 및 호출부 테스트와 함께 확인한다. */
 const person = (...roles: Role[]): Principal => ({ id: "test", name: "테스트", roles, grants: [] });
 test("each role gets employee base and only CEO gets private HR by role", () => {
   for (const role of ROLES) {

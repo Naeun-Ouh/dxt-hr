@@ -1,13 +1,21 @@
+/**
+ * [업무 안내 · Issue #67]
+ * 대표자 전용 공식 프로젝트·계약·투입 정보: 권한 확인된 민감정보와 파일의 보관·복원을 담당한다. 비밀 키와 원문은 로그에 남기지 않는다.
+ * 관련 정책: #63, #35, #67 (공식 투입과 개인 Career 독립). 오류·예외는 호출자에게 전달하며 접근 범위를 넓혀 해결하지 않는다.
+ */
 import 'server-only';
 import {createHash} from 'node:crypto';
 import {validateDocument} from '../hr-documents/validation';
 import {operationsService} from '../operations/service';
 const BUCKET='project-contract-documents',MAX=4*1024*1024;
+/** uploadProjectObject: 권한 확인된 민감정보와 파일의 보관·복원을 담당한다. 비밀 키와 원문은 로그에 남기지 않는다. 관련 변경은 #63, #35, #67 (공식 투입과 개인 Career 독립) 및 호출부 테스트와 함께 확인한다. */
 export async function uploadProjectObject(path:string,bytes:Buffer,mime:string){if(bytes.length>MAX)throw new Error('파일은 4MB 이하로 선택해 주세요.');const {error}=await operationsService().storage.from(BUCKET).upload(path,bytes,{contentType:mime,upsert:false});if(error)throw new Error('파일을 저장할 수 없습니다. 다시 업로드해 주세요.');}
+/** readProjectObject: 권한 확인된 민감정보와 파일의 보관·복원을 담당한다. 비밀 키와 원문은 로그에 남기지 않는다. 관련 변경은 #63, #35, #67 (공식 투입과 개인 Career 독립) 및 호출부 테스트와 함께 확인한다. */
 export async function readProjectObject(doc:{storage_path:string;sha256:string;byte_size:number}){
  if(doc.byte_size<1||doc.byte_size>MAX)throw new Error('Invalid file size');const {data,error}=await operationsService().storage.from(BUCKET).download(doc.storage_path);if(error||!data||data.size>MAX)throw new Error('File unavailable');const bytes=Buffer.from(await data.arrayBuffer());if(bytes.length!==doc.byte_size||createHash('sha256').update(bytes).digest('hex')!==doc.sha256)throw new Error('File integrity mismatch');return bytes;
 }
 
+/** finishVerifiedProjectDocument: 권한 확인된 민감정보와 파일의 보관·복원을 담당한다. 비밀 키와 원문은 로그에 남기지 않는다. 관련 변경은 #63, #35, #67 (공식 투입과 개인 Career 독립) 및 호출부 테스트와 함께 확인한다. */
 export async function finishVerifiedProjectDocument(doc:{id:string;filename:string;mime_type:string;storage_path:string;sha256:string;byte_size:number}){
  // Re-read the private object: upload success/Storage metadata alone is not byte evidence.
  const bytes=await readProjectObject(doc);

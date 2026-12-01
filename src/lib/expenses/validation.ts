@@ -1,11 +1,22 @@
+/**
+ * [업무 안내 · Issue #67]
+ * 직원별 월 경비·증빙·지급 잠금: 입력 자료를 업무 규칙으로 계산·검증한다. 원본이 없으면 임의의 정상값을 만들지 않는다.
+ * 관련 정책: #26, #62, #67 (월별 증빙·지급 잠금·LEGACY 원본 보존). 오류·예외는 호출자에게 전달하며 접근 범위를 넓혀 해결하지 않는다.
+ */
 import { isUuid, validDate } from '../employees/validation';
 import { ACCOUNTS, PURPOSES, type Claim, type ItemInput, type Problem, type Purpose } from './types';
 export const DUPLICATE='비슷한 경비 내역이 있어요 👀 같은 날짜에 비슷한 금액의 경비가 이미 등록되어 있습니다. 중복 등록이 아닌지 한 번만 확인해주세요. 문제가 없다면 그대로 제출하셔도 됩니다.';
+/** localDate: 입력 자료를 업무 규칙으로 계산·검증한다. 원본이 없으면 임의의 정상값을 만들지 않는다. 관련 변경은 #26, #62, #67 (월별 증빙·지급 잠금·LEGACY 원본 보존) 및 호출부 테스트와 함께 확인한다. */
 export function localDate(value:string) { return /^\d{4}-\d{2}-\d{2}$/.test(value)?value:new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul'}).format(new Date(value)); }
+/** today: 입력 자료를 업무 규칙으로 계산·검증한다. 원본이 없으면 임의의 정상값을 만들지 않는다. 관련 변경은 #26, #62, #67 (월별 증빙·지급 잠금·LEGACY 원본 보존) 및 호출부 테스트와 함께 확인한다. */
 export function today() { return new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul'}).format(new Date()); }
+/** monthAge: 입력 자료를 업무 규칙으로 계산·검증한다. 원본이 없으면 임의의 정상값을 만들지 않는다. 관련 변경은 #26, #62, #67 (월별 증빙·지급 잠금·LEGACY 원본 보존) 및 호출부 테스트와 함께 확인한다. */
 export function monthAge(month:string,now=today()) { return (Number(now.slice(0,4))-Number(month.slice(0,4)))*12+Number(now.slice(5,7))-Number(month.slice(5,7)); }
+/** deadline: 입력 자료를 업무 규칙으로 계산·검증한다. 원본이 없으면 임의의 정상값을 만들지 않는다. 관련 변경은 #26, #62, #67 (월별 증빙·지급 잠금·LEGACY 원본 보존) 및 호출부 테스트와 함께 확인한다. */
 export function deadline(month:string) { const d=new Date(`${month.slice(0,7)}-01T00:00:00Z`); d.setUTCMonth(d.getUTCMonth()+1); d.setUTCDate(1+(7-d.getUTCDay())%7); return d.toISOString().slice(0,10); }
+/** editable: 입력 자료를 업무 규칙으로 계산·검증한다. 원본이 없으면 임의의 정상값을 만들지 않는다. 관련 변경은 #26, #62, #67 (월별 증빙·지급 잠금·LEGACY 원본 보존) 및 호출부 테스트와 함께 확인한다. */
 export function editable(c:Claim,now=today()) { return ['DRAFT','SUBMITTED'].includes(c.status)&&!c.locked_at&&(!c.payment_date||now<=c.payment_date); }
+/** itemProblems: 입력 자료를 업무 규칙으로 계산·검증한다. 원본이 없으면 임의의 정상값을 만들지 않는다. 관련 변경은 #26, #62, #67 (월별 증빙·지급 잠금·LEGACY 원본 보존) 및 호출부 테스트와 함께 확인한다. */
 export function itemProblems(item:ItemInput, existing:ItemInput[]=[], now=today()):Problem[] {
  const out:Problem[]=[]; const add=(severity:Problem['severity'],code:string,message:string,field?:string)=>out.push({severity,code,message,field,origin:item.import_origin});
  if(!validDate(item.usage_date)||item.usage_date>now) add('ERROR','DATE','사용일을 올바르게 입력해 주세요. 미래 사용일은 등록할 수 없습니다.');
@@ -30,12 +41,14 @@ export function itemProblems(item:ItemInput, existing:ItemInput[]=[], now=today(
  if(/교육.*주차|주차.*교육/.test(item.description+' '+item.notes)) add('WARNING','PARKING','교육 주차비는 기존 정책상 지원되지 않습니다. 비용 항목을 확인해 주세요.');
  return out;
 }
+/** claimProblems: 입력 자료를 업무 규칙으로 계산·검증한다. 원본이 없으면 임의의 정상값을 만들지 않는다. 관련 변경은 #26, #62, #67 (월별 증빙·지급 잠금·LEGACY 원본 보존) 및 호출부 테스트와 함께 확인한다. */
 export function claimProblems(month:string,reason:string,now=today()):Problem[] {
  const result:Problem[]=[];
  if(monthAge(month,now)>=2&&!reason.trim()) result.push({severity:'ERROR',code:'RETRO_REASON',message:'2개월 이상 소급 청구하는 사유를 입력해 주세요.'});
  if(now>deadline(month)) result.push({severity:'WARNING',code:'LATE',message:'제출 마감이 지났습니다. 내역을 확인한 뒤 제출할 수 있습니다.'});
  return result;
 }
+/** fromForm: 입력 자료를 업무 규칙으로 계산·검증한다. 원본이 없으면 임의의 정상값을 만들지 않는다. 관련 변경은 #26, #62, #67 (월별 증빙·지급 잠금·LEGACY 원본 보존) 및 호출부 테스트와 함께 확인한다. */
 export function fromForm(form:FormData):ItemInput {
  const text=(name:string)=>String(form.get(name)||'').trim();
  const type=text('expense_type') as Purpose;

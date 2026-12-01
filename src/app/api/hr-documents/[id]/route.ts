@@ -1,9 +1,15 @@
+/**
+ * [업무 안내 · Issue #67]
+ * 직원별 비공개 인사서류: HTTP 입력을 받아 서버에서 권한과 대상 범위를 검사하고 허용된 응답만 돌려준다.
+ * 관련 정책: #35, #67 및 docs/PERMISSIONS.md. 오류·예외는 호출자에게 전달하며 접근 범위를 넓혀 해결하지 않는다.
+ */
 import {currentPrincipal} from '@/lib/auth/access';
 import {employeeClient} from '@/lib/employees/data';
 import {can} from '@/lib/permissions';
 import {isUuid} from '@/lib/employees/validation';
 import {readHrObject} from '@/lib/hr-documents/storage';
 export const dynamic='force-dynamic';
+/** GET: HTTP 입력을 받아 서버에서 권한과 대상 범위를 검사하고 허용된 응답만 돌려준다. 관련 변경은 #35, #67 및 docs/PERMISSIONS.md 및 호출부 테스트와 함께 확인한다. */
 export async function GET(request:Request,{params}:{params:Promise<{id:string}>}){
  const headers={'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff','Content-Security-Policy':"sandbox; default-src 'none'",'Referrer-Policy':'no-referrer'};
  const denied=()=>new Response('Not found',{status:404,headers});

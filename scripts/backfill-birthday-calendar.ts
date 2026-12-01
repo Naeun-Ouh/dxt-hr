@@ -1,6 +1,12 @@
+/**
+ * [업무 안내 · Issue #67]
+ * 애플리케이션 실행과 통합 검증: 명시적으로 실행한 점검·변환 작업을 담당한다. 운영 적용은 별도 승인 범위다.
+ * 관련 정책: #35, #67 및 docs/PERMISSIONS.md. 오류·예외는 호출자에게 전달하며 접근 범위를 넓혀 해결하지 않는다.
+ */
 // Explicit one-time migration. Never print DOB, encrypted values, credentials or email content.
 import { createClient } from '@supabase/supabase-js';
 import { decryptValue,parseKeyring } from '../src/lib/employees/encryption';
+/** main: 명시적으로 실행한 점검·변환 작업을 담당한다. 운영 적용은 별도 승인 범위다. 관련 변경은 #35, #67 및 docs/PERMISSIONS.md 및 호출부 테스트와 함께 확인한다. */
 async function main(){
  const url=process.env.NEXT_PUBLIC_SUPABASE_URL,key=process.env.SUPABASE_SERVICE_ROLE_KEY;
  if(!url||!key)throw new Error('Server configuration required');

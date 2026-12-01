@@ -1,3 +1,6 @@
+-- [업무 안내 · Issue #67]
+-- 애플리케이션 실행과 통합 검증: 명시적으로 실행한 점검·변환 작업을 담당한다. 운영 적용은 별도 승인 범위다.
+-- 관련 정책: #63, #35, #67 (공식 투입과 개인 Career 독립). 오류·예외는 호출자에게 전달하며 접근 범위를 넓혀 해결하지 않는다.
 \set ON_ERROR_STOP on
 -- ONLY a fresh local disposable database explicitly marked by its operator.
 do $$begin

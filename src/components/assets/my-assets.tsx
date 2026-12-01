@@ -1,16 +1,25 @@
+/**
+ * [업무 안내 · Issue #67]
+ * 장비 보유·인계와 비밀 계정 정보: 허용된 업무 데이터로 화면과 입력을 구성한다. 화면에 숨기는 것만으로 접근을 허용하거나 차단하지 않는다.
+ * 관련 정책: #35, #67 및 docs/PERMISSIONS.md. 오류·예외는 호출자에게 전달하며 접근 범위를 넓혀 해결하지 않는다.
+ */
 import { PageHeader, StatusTag, Alert, DataTable, SummaryStrip, KPIStat } from '@/components/ui/primitives';
 import { randomUUID } from 'node:crypto';
 import { myAssetRecords,transferRecipients } from '@/lib/assets/data';
 import { ASSET_TYPES,ASSET_STATUSES,assignmentResult,type AssetTransfer } from '@/lib/assets/types';
 import type { SearchParams } from '@/lib/employees/data';
 import { TransferForm,ResolveTransfer } from './forms';
+/** date: 허용된 업무 데이터로 화면과 입력을 구성한다. 화면에 숨기는 것만으로 접근을 허용하거나 차단하지 않는다. 관련 변경은 #35, #67 및 docs/PERMISSIONS.md 및 호출부 테스트와 함께 확인한다. */
 const date=(value:string)=>new Date(value).toLocaleDateString('ko-KR',{timeZone:'Asia/Seoul'});
+/** isoDate: 허용된 업무 데이터로 화면과 입력을 구성한다. 화면에 숨기는 것만으로 접근을 허용하거나 차단하지 않는다. 관련 변경은 #35, #67 및 docs/PERMISSIONS.md 및 호출부 테스트와 함께 확인한다. */
 const isoDate=(value:string)=>new Date(value).toLocaleDateString('en-CA',{timeZone:'Asia/Seoul'});
+/** TransferCard: 허용된 업무 데이터로 화면과 입력을 구성한다. 화면에 숨기는 것만으로 접근을 허용하거나 차단하지 않는다. 관련 변경은 #35, #67 및 docs/PERMISSIONS.md 및 호출부 테스트와 함께 확인한다. */
 function TransferCard({transfer:t,incoming=false}:{transfer:AssetTransfer;incoming?:boolean}){
  return <article className="asset-card"><div className="heading-row"><span className="asset-type">{ASSET_TYPES[t.asset_type]}</span><StatusTag status="PENDING">{incoming?'인수 확인 필요':'인계 완료 / 상대 확인 대기'}</StatusTag></div>
  <h3>{t.asset_model||ASSET_TYPES[t.asset_type]}</h3><dl><div><dt>Serial Number</dt><dd>{t.serial_number}</dd></div><div><dt>{incoming?'지급자':'수신자'}</dt><dd>{incoming?t.sender_name:t.recipient_name}</dd></div><div><dt>인계일</dt><dd>{date(t.handoff_date)}</dd></div><div><dt>등록일</dt><dd>{date(t.requested_at)}</dd></div></dl>
  {t.memo&&<p className="transfer-memo">{t.memo}</p>}{incoming&&<ResolveTransfer id={t.id} mode="confirm"/>}</article>;
 }
+/** MyAssets: 허용된 업무 데이터로 화면과 입력을 구성한다. 화면에 숨기는 것만으로 접근을 허용하거나 차단하지 않는다. 관련 변경은 #35, #67 및 docs/PERMISSIONS.md 및 호출부 테스트와 함께 확인한다. */
 export async function MyAssets({id,query}:{id?:string;query:SearchParams}){
  const [records,people]=await Promise.all([myAssetRecords(id),transferRecipients()]);
  const {me,assets,assignments,transfers}=records;

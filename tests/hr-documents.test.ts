@@ -1,3 +1,8 @@
+/**
+ * [업무 안내 · Issue #67]
+ * 직원별 비공개 인사서류: 가상 입력의 정상 결과와 권한·오류 결과를 비교한다. 운영 원본이나 실제 지급을 사용하지 않는다.
+ * 관련 정책: #35, #67 및 docs/PERMISSIONS.md. 오류·예외는 호출자에게 전달하며 접근 범위를 넓혀 해결하지 않는다.
+ */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -8,7 +13,9 @@ import {asUser,personId} from './domain-fixture';
 import {asService} from './operations-fixture';
 import {colleagueId} from './project-fixture';
 import {validateDocument} from '../src/lib/hr-documents/validation';
+/** setup: 가상 입력의 정상 결과와 권한·오류 결과를 비교한다. 운영 원본이나 실제 지급을 사용하지 않는다. 관련 변경은 #35, #67 및 docs/PERMISSIONS.md 및 호출부 테스트와 함께 확인한다. */
 async function setup(){const db=await contractsDatabase();await db.exec(readFileSync('supabase/migrations/20261124134708_employee_hr_documents.sql','utf8'));await db.exec(readFileSync('supabase/migrations/20261124220933_hr_document_v1_transport_limit.sql','utf8'));return db;}
+/** reserve: 가상 입력의 정상 결과와 권한·오류 결과를 비교한다. 운영 원본이나 실제 지급을 사용하지 않는다. 관련 변경은 #35, #67 및 docs/PERMISSIONS.md 및 호출부 테스트와 함께 확인한다. */
 async function reserve(db:Awaited<ReturnType<typeof setup>>,employee=personId,type='RESUME',role='designated'){
  const r=await asUser(db,role,tx=>tx.query<{id:string}>("select reserve_hr_document($1,$2,'synthetic.pdf','application/pdf',20,repeat('a',64),null,null) id",[employee,type]));
  const id=r.rows[0].id;

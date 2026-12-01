@@ -1,3 +1,8 @@
+/**
+ * [업무 안내 · Issue #67]
+ * 직원별 월 경비·증빙·지급 잠금: 허용된 업무 데이터로 화면과 입력을 구성한다. 화면에 숨기는 것만으로 접근을 허용하거나 차단하지 않는다.
+ * 관련 정책: #26, #62, #67 (월별 증빙·지급 잠금·LEGACY 원본 보존). 오류·예외는 호출자에게 전달하며 접근 범위를 넓혀 해결하지 않는다.
+ */
 'use client';
 import styles from './routes.module.css';
 import {RouteManager,routeLabel} from './route-manager';
@@ -13,9 +18,11 @@ import { saveExpenseGrid, uploadExpenseAttachments, removeExpenseAttachment, sub
 import { type PaymentCard, type Attachment, type Claim, type ItemInput, type Problem, type Purpose, PURPOSES, STATUS } from '@/lib/expenses/types';
 import { editable, claimProblems, today } from '@/lib/expenses/validation';
 import { writableItem, GRID_COLUMNS, blankRow, changePurpose, cleanItem, duplicateRow, gridProblems, importRows, pasteRows } from '@/lib/expenses/grid';
+/** money: 허용된 업무 데이터로 화면과 입력을 구성한다. 화면에 숨기는 것만으로 접근을 허용하거나 차단하지 않는다. 관련 변경은 #26, #62, #67 (월별 증빙·지급 잠금·LEGACY 원본 보존) 및 호출부 테스트와 함께 확인한다. */
 const money=(n:number)=>Number.isFinite(n)?n.toLocaleString('ko-KR'):'';
 type Employee={id:string;name:string;company_email:string};
 type Props={initialRoutes?:RoutePreset[];history?:{month:string;status:Claim['status']}[];initialCards?:PaymentCard[];month:string;initialClaim?:Claim;initialItems:ItemInput[];initialAttachments:Attachment[];employees:Employee[];projects:{id:string;name:string}[];admin?:boolean;employeeName?:string;accounts:string[]};
+/** AmountInput: 허용된 업무 데이터로 화면과 입력을 구성한다. 화면에 숨기는 것만으로 접근을 허용하거나 차단하지 않는다. 관련 변경은 #26, #62, #67 (월별 증빙·지급 잠금·LEGACY 원본 보존) 및 호출부 테스트와 함께 확인한다. */
 function AmountInput({value,disabled,readOnly,onValue,...props}:{value:number;disabled:boolean;readOnly:boolean;onValue:(value:number)=>void}&Omit<React.InputHTMLAttributes<HTMLInputElement>,'value'|'onChange'>){
  const [draft,setDraft]=useState(''),[editing,setEditing]=useState(false);
  const input=useRef<HTMLInputElement>(null),selectOnMouseUp=useRef(false);
@@ -50,6 +57,7 @@ const GridRow=memo(function GridRow({row,index,selected,readonly,problems,onChan
  {showProblems&&problems.length>0&&<tr><td colSpan={vehicleMode?12:14}><div id={`problems-${row.id}`} className="expense-row-problems" role="region" aria-label={`${index+1}행 검증 사유`}><ul>{problems.map((p,i)=><li key={i} className={p.severity==='ERROR'?'form-error':'expense-warning'}>{p.severity==='ERROR'?'오류':'확인'} · {p.message}</li>)}</ul><button className="button" onClick={()=>setShowProblems(false)}>사유 닫기</button></div></td></tr>}</>;
 });
 
+/** ExpenseGrid: 허용된 업무 데이터로 화면과 입력을 구성한다. 화면에 숨기는 것만으로 접근을 허용하거나 차단하지 않는다. 관련 변경은 #26, #62, #67 (월별 증빙·지급 잠금·LEGACY 원본 보존) 및 호출부 테스트와 함께 확인한다. */
 export function ExpenseGrid({month,initialClaim,initialItems,initialAttachments,employees,projects,admin=false,employeeName,accounts,initialCards=[],initialRoutes=[],history=[]}:Props){
  const router=useRouter();const [cards,setCards]=useState(initialCards);const [routes,setRoutes]=useState(initialRoutes);const [category,setCategory]=useState<ExpenseCategory>('ALL');const [nextMonth,setNextMonth]=useState('');const vehicleMode=category==='FUEL'||category==='TOLL';
  const [claim,setClaim]=useState(initialClaim),[baseline,setBaseline]=useState(()=>initialItems.map(cleanItem)),[rows,setRows]=useState(()=>initialItems.map(cleanItem));

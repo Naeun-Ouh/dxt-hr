@@ -1,3 +1,8 @@
+/**
+ * [업무 안내 · Issue #67]
+ * 별도 권한으로 보호되는 급여·상여·인상 기록: 허용된 업무 데이터로 화면과 입력을 구성한다. 화면에 숨기는 것만으로 접근을 허용하거나 차단하지 않는다.
+ * 관련 정책: #67, #35 (별도 급여 권한·실제 지급 금지). 오류·예외는 호출자에게 전달하며 접근 범위를 넓혀 해결하지 않는다.
+ */
 'use client';
 /** 급여·상여·연봉 변경을 한 목록에서 검토한다. 정정은 새 버전이며, 원본 기록을 삭제하지 않는다. */
 import {useState,useTransition} from 'react';
@@ -7,6 +12,7 @@ import {Modal,WorkToolbar,SearchInput} from '@/components/ui/workspace';
 import {savePayroll} from '@/lib/payroll/actions';
 import {payrollKinds,type PayrollView} from '@/lib/payroll/types';
 import {currentPayroll,payrollSummary} from '@/lib/payroll/validation';
+/** PayrollWorkspace: 허용된 업무 데이터로 화면과 입력을 구성한다. 화면에 숨기는 것만으로 접근을 허용하거나 차단하지 않는다. 관련 변경은 #67, #35 (별도 급여 권한·실제 지급 금지) 및 호출부 테스트와 함께 확인한다. */
 export function PayrollWorkspace({rows,people,period,manage}:{rows:PayrollView[];people:{id:string;name:string}[];period:string;manage:boolean}){
  const [dialog,setDialog]=useState<PayrollView|'new'|null>(null),[request,setRequest]=useState(''),[error,setError]=useState(''),[search,setSearch]=useState(''),[history,setHistory]=useState(false),[pending,start]=useTransition();const router=useRouter();
  const summary=payrollSummary(rows),current=currentPayroll(rows),money=(n:number|null)=>n===null?'미확정':n.toLocaleString('ko-KR');const old=dialog&&dialog!=='new'?dialog:null;

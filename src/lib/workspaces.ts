@@ -1,8 +1,14 @@
+/**
+ * [업무 안내 · Issue #67]
+ * 권한에 따른 메뉴·화면 진입과 공통 작업 공간: 공통 형식·설정·표현을 제공한다. 변경 시 호출 화면과 회귀 테스트의 호환성을 확인한다.
+ * 관련 정책: #35, #67 및 docs/PERMISSIONS.md. 오류·예외는 호출자에게 전달하며 접근 범위를 넓혀 해결하지 않는다.
+ */
 import {can,type Capability,type Principal} from './permissions';
 import {resolveRoute} from './routes';
 export type WorkspaceMode='employee'|'admin';
 export interface WorkspaceLink{href:string;label:string;capability?:Capability}
 export interface Workspace{id:string;label:string;icon:string;links:WorkspaceLink[];prefixes?:string[]}
+/** link: 공통 형식·설정·표현을 제공한다. 변경 시 호출 화면과 회귀 테스트의 호환성을 확인한다. 관련 변경은 #35, #67 및 docs/PERMISSIONS.md 및 호출부 테스트와 함께 확인한다. */
 const link=(href:string,label:string,capability?:Capability):WorkspaceLink=>({href,label,capability});
 const employee:Workspace[]=[
  {id:'home',label:'홈(마이페이지)',icon:'CircleX',links:[link('/','마이페이지'),link('/announcements','공지사항'),link('/family-events','경조사')],prefixes:['/me','/announcements','/family-events']},
@@ -26,6 +32,9 @@ const admin:Workspace[]=[
  {id:'asset-admin',label:'자산관리',icon:'Laptop',links:[link('/admin/assets','장비'),link('/admin/windows-licenses','Windows 라이선스'),link('/admin/accounts','계정')]},
  {id:'settings',label:'환경설정',icon:'Settings',links:[link('/admin/settings/birthday-email','생일 메일 설정'),link('/announcements?workspace=admin','공지 관리','ANNOUNCEMENT_MANAGE'),link('/family-events/review','경조사 접수'),link('/admin/certificates?workspace=admin','회사 정보'),link('/admin/migration-review','데이터 이관 검토')]},
 ];
+/** workspacesFor: 공통 형식·설정·표현을 제공한다. 변경 시 호출 화면과 회귀 테스트의 호환성을 확인한다. 관련 변경은 #35, #67 및 docs/PERMISSIONS.md 및 호출부 테스트와 함께 확인한다. */
 export function workspacesFor(principal:Principal,mode:WorkspaceMode){return (mode==='admin'?admin:employee).map(w=>({...w,links:w.links.filter(l=>{const r=resolveRoute(l.href.split('?')[0]);return r&&can(principal,r.capability)&&(!l.capability||can(principal,l.capability));})})).filter(w=>w.links.length);}
+/** workspaceFor: 공통 형식·설정·표현을 제공한다. 변경 시 호출 화면과 회귀 테스트의 호환성을 확인한다. 관련 변경은 #35, #67 및 docs/PERMISSIONS.md 및 호출부 테스트와 함께 확인한다. */
 export function workspaceFor(principal:Principal,mode:WorkspaceMode,path:string){const list=workspacesFor(principal,mode);const candidates=list.flatMap(w=>[...w.links.map(l=>l.href.split('?')[0]),...(w.prefixes||[])].filter(p=>path===p||(p!=='/'&&path.startsWith(p+'/'))).map(p=>({w,length:p.length})));return candidates.sort((a,b)=>b.length-a.length)[0]?.w;}
+/** modeFor: 공통 형식·설정·표현을 제공한다. 변경 시 호출 화면과 회귀 테스트의 호환성을 확인한다. 관련 변경은 #35, #67 및 docs/PERMISSIONS.md 및 호출부 테스트와 함께 확인한다. */
 export function modeFor(principal:Principal,path:string,requested:string|null):WorkspaceMode{if(!workspacesFor(principal,'admin').length)return 'employee';if(requested==='admin'||path.startsWith('/admin/')||['/leave/approvals','/leave/weekend-work/approvals','/projects/team','/family-events/review'].some(p=>path===p||path.startsWith(p+'/')))return 'admin';return 'employee';}

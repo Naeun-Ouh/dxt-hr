@@ -1,3 +1,8 @@
+/**
+ * [업무 안내 · Issue #67]
+ * 입퇴사·공지·경조사 운영: 가상 입력의 정상 결과와 권한·오류 결과를 비교한다. 운영 원본이나 실제 지급을 사용하지 않는다.
+ * 관련 정책: #35, #67 및 docs/PERMISSIONS.md. 오류·예외는 호출자에게 전달하며 접근 범위를 넓혀 해결하지 않는다.
+ */
 import { readFileSync } from 'node:fs';
 import { assetDatabase } from './asset-fixture';
 import { asUser,personId,ring } from './domain-fixture';
@@ -11,6 +16,7 @@ export const familyId='a3000000-0000-4000-8000-000000000001',otherFamilyId='a300
 export const birthdayDeliveryEmail='verified-employee@example.test';
 export const ceoDeliveryEmail='verified-ceo@example.test';
 export const resignationReason='CEO-ONLY resignation reason fixture',letter='%PDF-1.4 CEO-ONLY LETTER';
+/** operationsDatabase: 가상 입력의 정상 결과와 권한·오류 결과를 비교한다. 운영 원본이나 실제 지급을 사용하지 않는다. 관련 변경은 #35, #67 및 docs/PERMISSIONS.md 및 호출부 테스트와 함께 확인한다. */
 export async function operationsDatabase(options:{dormantMail?:boolean}={}){const db=await assetDatabase();await db.exec("alter table auth.users add column email text, add column email_confirmed_at timestamptz;");await db.query('update auth.users set email=$1,email_confirmed_at=now() where id=$2',[ceoDeliveryEmail,idFor('ceo')]);await db.query('update auth.users set email=$1,email_confirmed_at=now() where id=$2',[birthdayDeliveryEmail,idFor('employee')]);await db.exec(readFileSync('supabase/migrations/202610010008_operations.sql','utf8'));await db.exec(readFileSync('supabase/migrations/202610040009_verified_ceo_mail.sql','utf8'));await db.exec(readFileSync('supabase/migrations/202610040010_verified_mail_recipients.sql','utf8'));await db.exec(readFileSync('supabase/migrations/202610060011_defer_automatic_mail.sql','utf8'));
  // Explicit isolated-test reactivation keeps dormant recipient/idempotency regressions exercised.
  if(options.dormantMail)await db.exec('grant execute on function public.enqueue_company_mail(uuid,boolean),public.claim_company_mail(uuid) to service_role;');
@@ -27,4 +33,5 @@ export async function operationsDatabase(options:{dormantMail?:boolean}={}){cons
  const task=await db.query<{id:string}>("select id from operation_task where case_id=$1 and type='GMAIL'",[onboardingId]);await asUser(db,'admin',tx=>tx.query("select save_operation_task($1,'DONE','계정 확인 완료',$2,1)",[task.rows[0].id,[personId,colleagueId]]));
  await db.query('insert into birthday_calendar values($1,1,2)',[personId]);
  return db;}
+/** asService: 가상 입력의 정상 결과와 권한·오류 결과를 비교한다. 운영 원본이나 실제 지급을 사용하지 않는다. 관련 변경은 #35, #67 및 docs/PERMISSIONS.md 및 호출부 테스트와 함께 확인한다. */
 export async function asService<T>(db:Awaited<ReturnType<typeof operationsDatabase>>,fn:(tx:import('@electric-sql/pglite').Transaction)=>Promise<T>){return db.transaction(async tx=>{await tx.exec('set local role service_role');return fn(tx);});}

@@ -1,3 +1,8 @@
+/**
+ * [업무 안내 · Issue #67]
+ * 별도 권한으로 보호되는 급여·상여·인상 기록: 가상 입력의 정상 결과와 권한·오류 결과를 비교한다. 운영 원본이나 실제 지급을 사용하지 않는다.
+ * 관련 정책: #67, #35 (별도 급여 권한·실제 지급 금지). 오류·예외는 호출자에게 전달하며 접근 범위를 넓혀 해결하지 않는다.
+ */
 /** 브라우저에서 합성 기록 저장·정정·암호화·권한 실패를 함께 확인한다. 실제 급여는 사용하지 않는다. */
 import {test,expect} from '@playwright/test';import {loginAs,tokenFor} from './fixtures';
 test('payroll separate grants, encrypted record, correction, export and role rejection',async({page,context,request})=>{

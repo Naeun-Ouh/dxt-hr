@@ -1,7 +1,14 @@
+/**
+ * [업무 안내 · Issue #67]
+ * 별도 권한으로 보호되는 급여·상여·인상 기록: 입력 자료를 업무 규칙으로 계산·검증한다. 원본이 없으면 임의의 정상값을 만들지 않는다.
+ * 관련 정책: #67, #35 (별도 급여 권한·실제 지급 금지). 오류·예외는 호출자에게 전달하며 접근 범위를 넓혀 해결하지 않는다.
+ */
 /** 입력 누락을 0원으로 바꾸지 않고 원 단위 확인값만 받는다. 세금·연봉 인상률은 계산하지 않는다. */
 import {payrollKinds,type PayrollRecord,type PayrollValues,type PayrollView} from './types';
 import {isUuid} from '../employees/validation';
+/** date: 입력 자료를 업무 규칙으로 계산·검증한다. 원본이 없으면 임의의 정상값을 만들지 않는다. 관련 변경은 #67, #35 (별도 급여 권한·실제 지급 금지) 및 호출부 테스트와 함께 확인한다. */
 const date=(s:string)=>/^\d{4}-\d{2}-\d{2}$/.test(s)&&Number.isFinite(Date.parse(s+'T00:00:00Z'))&&new Date(s+'T00:00:00Z').toISOString().slice(0,10)===s;
+/** validatePayroll: 입력 자료를 업무 규칙으로 계산·검증한다. 원본이 없으면 임의의 정상값을 만들지 않는다. 관련 변경은 #67, #35 (별도 급여 권한·실제 지급 금지) 및 호출부 테스트와 함께 확인한다. */
 export function validatePayroll(form:Record<string,string>){
  const amount=(v:string)=>{if(!v.trim())return null;if(!/^\d{1,12}$/.test(v)||!Number.isSafeInteger(Number(v)))throw Error('금액은 0 이상의 원 단위 정수로 입력하세요.');return Number(v);};
  if(!isUuid(form.id)||!isUuid(form.employee)||!/^\d{4}-\d{2}$/.test(form.period)||!date(form.period+'-01'))throw Error('직원과 귀속월을 확인하세요.');
@@ -20,5 +27,7 @@ export function validatePayroll(form:Record<string,string>){
  return {id:form.id,employee:form.employee,period:form.period+'-01',kind:form.kind as PayrollRecord['kind'],status:form.status as PayrollRecord['status'],source:form.source.trim(),included:form.included||null,previous:form.previous||null,values};
 }
 /** 이전 버전을 남긴 채 최신 기록만 집계한다. 급여에 포함된 상여와 연봉 변경은 총액에 더하지 않는다. */
+/** currentPayroll: 입력 자료를 업무 규칙으로 계산·검증한다. 원본이 없으면 임의의 정상값을 만들지 않는다. 관련 변경은 #67, #35 (별도 급여 권한·실제 지급 금지) 및 호출부 테스트와 함께 확인한다. */
 export function currentPayroll<T extends Pick<PayrollRecord,'id'|'supersedes'>>(rows:T[]){const old=new Set(rows.map(r=>r.supersedes));return rows.filter(r=>!old.has(r.id));}
+/** payrollSummary: 입력 자료를 업무 규칙으로 계산·검증한다. 원본이 없으면 임의의 정상값을 만들지 않는다. 관련 변경은 #67, #35 (별도 급여 권한·실제 지급 금지) 및 호출부 테스트와 함께 확인한다. */
 export function payrollSummary(rows:PayrollView[]){const current=currentPayroll(rows).filter(r=>r.status!=='VOID');const verified=current.filter(r=>r.status==='VERIFIED'&&r.kind!=='SALARY_CHANGE'&&!r.included_in);return {gross:verified.reduce((s,r)=>s+(r.values.gross??0),0),paid:verified.reduce((s,r)=>s+(r.values.paid??0),0),unconfirmed:current.filter(r=>r.status==='REVIEW').length,missingPaid:verified.filter(r=>r.values.paid===null).length};}

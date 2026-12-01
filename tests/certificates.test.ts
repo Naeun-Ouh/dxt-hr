@@ -1,3 +1,8 @@
+/**
+ * [업무 안내 · Issue #67]
+ * 재직·퇴직증명서 요청과 고정 PDF: 가상 입력의 정상 결과와 권한·오류 결과를 비교한다. 운영 원본이나 실제 지급을 사용하지 않는다.
+ * 관련 정책: #35, #67 및 docs/PERMISSIONS.md. 오류·예외는 호출자에게 전달하며 접근 범위를 넓혀 해결하지 않는다.
+ */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -10,8 +15,11 @@ import {asService} from './operations-fixture';
 import {certificatePdf} from '../src/lib/certificates/pdf';
 import type {Certificate} from '../src/lib/certificates/types';
 const id='d3200000-0000-4000-8000-000000000001',other='d3200000-0000-4000-8000-000000000002',seal='d3200000-0000-4000-8000-000000000003';
+/** setup: 가상 입력의 정상 결과와 권한·오류 결과를 비교한다. 운영 원본이나 실제 지급을 사용하지 않는다. 관련 변경은 #35, #67 및 docs/PERMISSIONS.md 및 호출부 테스트와 함께 확인한다. */
 async function setup(){const db=await contractsDatabase();await db.exec(readFileSync('supabase/migrations/20261124220945_employment_certificates.sql','utf8'));return db;}
+/** request: 가상 입력의 정상 결과와 권한·오류 결과를 비교한다. 운영 원본이나 실제 지급을 사용하지 않는다. 관련 변경은 #35, #67 및 docs/PERMISSIONS.md 및 호출부 테스트와 함께 확인한다. */
 async function request(db:Awaited<ReturnType<typeof setup>>,key=id,role='employee'){await asUser(db,role,tx=>tx.query('select request_hr_certificate($1,$2,$3)',[key,'은행 제출','테스트']));}
+/** stamp: 가상 입력의 정상 결과와 권한·오류 결과를 비교한다. 운영 원본이나 실제 지급을 사용하지 않는다. 관련 변경은 #35, #67 및 docs/PERMISSIONS.md 및 호출부 테스트와 함께 확인한다. */
 async function stamp(db:Awaited<ReturnType<typeof setup>>){await asUser(db,'admin',tx=>tx.query('select reserve_company_seal($1,$2,$3,$4)',[seal,'TEST DXT','TEST 대표','a'.repeat(64)]));await db.query("insert into storage.objects(bucket_id,name) values('company-seals',$1)",[seal+'/seal.png']);await asUser(db,'admin',tx=>tx.query('select activate_company_seal($1,null)',[seal]));}
 test('certificates derive owner, deny cross-user and leader scope, reject forged writes and private Storage',async()=>{const db=await setup();try{
  await request(db);await request(db);assert.equal((await db.query('select * from hr_certificate_event')).rows.length,1);

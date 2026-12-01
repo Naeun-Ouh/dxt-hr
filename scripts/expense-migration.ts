@@ -1,13 +1,21 @@
+/**
+ * [업무 안내 · Issue #67]
+ * 원본 보존과 데이터 이관 후보 검토: 명시적으로 실행한 점검·변환 작업을 담당한다. 운영 적용은 별도 승인 범위다.
+ * 관련 정책: #26, #62, #67 (월별 증빙·지급 잠금·LEGACY 원본 보존). 오류·예외는 호출자에게 전달하며 접근 범위를 넓혀 해결하지 않는다.
+ */
 import {readFile,writeFile,realpath,stat} from 'node:fs/promises';
 import {resolve,dirname,relative} from 'node:path';
 import {execFile} from 'node:child_process';
 import {createHash} from 'node:crypto';
 import {parseExpenseSource,selectExpenseRecords,roundingCandidates} from '../src/lib/migration/expense-source';
+/** hash: 명시적으로 실행한 점검·변환 작업을 담당한다. 운영 적용은 별도 승인 범위다. 관련 변경은 #26, #62, #67 (월별 증빙·지급 잠금·LEGACY 원본 보존) 및 호출부 테스트와 함께 확인한다. */
 const hash=(s:string)=>createHash('sha256').update(s).digest('hex');
+/** sqlString: 명시적으로 실행한 점검·변환 작업을 담당한다. 운영 적용은 별도 승인 범위다. 관련 변경은 #26, #62, #67 (월별 증빙·지급 잠금·LEGACY 원본 보존) 및 호출부 테스트와 함께 확인한다. */
 const sqlString=(s:string)=>"'"+s.replaceAll("'","''")+"'";
 const args=process.argv.slice(2);const mode=args[0]?.startsWith('--')?'dry-run':args.shift()||'dry-run';
 const opts:Record<string,string>={};
 for(let i=0;i<args.length;i+=2){if(!args[i]?.startsWith('--')||!args[i+1]||Object.hasOwn(opts,args[i]))throw Error('ARGS');opts[args[i]]=args[i+1];}
+/** query: 명시적으로 실행한 점검·변환 작업을 담당한다. 운영 적용은 별도 승인 범위다. 관련 변경은 #26, #62, #67 (월별 증빙·지급 잠금·LEGACY 원본 보존) 및 호출부 테스트와 함께 확인한다. */
 async function query(sql:string){
  const raw=process.env.DXT_LEGACY_DATABASE_URL;if(!raw)throw Error('LOCAL_DB_REQUIRED');
  const u=new URL(raw);if(!['postgres:','postgresql:'].includes(u.protocol)||!['localhost','127.0.0.1','[::1]'].includes(u.hostname)||!/^\/dxt_legacy_[a-z0-9_]+$/.test(u.pathname)||u.search||u.hash)throw Error('REMOTE_OR_NONTEST_DATABASE_BLOCKED');
@@ -18,19 +26,23 @@ async function query(sql:string){
  // SQL stays in stdin, never shell interpolation or process argument payloads.
  return new Promise<string>((accept,reject)=>{const child=execFile(bin,['-w','-X','-A','-t','-v','ON_ERROR_STOP=1'],{env,maxBuffer:8*1024*1024},(err,out)=>err?reject(Error('DATABASE_OPERATION_FAILED')):accept(out.trim()));child.stdin?.end(sql);});
 }
+/** checkedQuery: 명시적으로 실행한 점검·변환 작업을 담당한다. 운영 적용은 별도 승인 범위다. 관련 변경은 #26, #62, #67 (월별 증빙·지급 잠금·LEGACY 원본 보존) 및 호출부 테스트와 함께 확인한다. */
 async function checkedQuery(sql:string){
  const marker=await query("select coalesce(shobj_description(oid,'pg_database'),'') from pg_database where datname=current_database();");
  if(marker!=='DXT_DISPOSABLE_LEGACY_TEST_ONLY')throw Error('DISPOSABLE_MARKER_REQUIRED');return query(sql);
 }
+/** prepareReport: 명시적으로 실행한 점검·변환 작업을 담당한다. 운영 적용은 별도 승인 범위다. 관련 변경은 #26, #62, #67 (월별 증빙·지급 잠금·LEGACY 원본 보존) 및 호출부 테스트와 함께 확인한다. */
 async function prepareReport(){
  const path=opts['--out'];if(!path)throw Error('OUT_REQUIRED');
  const root=await realpath(resolve(__dirname,'..')),parent=await realpath(dirname(resolve(path))),r=relative(root,parent);
  if(!r.startsWith('..')&&!r.startsWith('/'))throw Error('REPORT_MUST_BE_OUTSIDE_REPOSITORY');
  await writeFile(path,'',{flag:'wx',mode:0o600});
 }
+/** report: 명시적으로 실행한 점검·변환 작업을 담당한다. 운영 적용은 별도 승인 범위다. 관련 변경은 #26, #62, #67 (월별 증빙·지급 잠금·LEGACY 원본 보존) 및 호출부 테스트와 함께 확인한다. */
 async function report(value:unknown){
  await writeFile(opts['--out'],JSON.stringify(value,null,2)+'\n',{mode:0o600});
 }
+/** main: 명시적으로 실행한 점검·변환 작업을 담당한다. 운영 적용은 별도 승인 범위다. 관련 변경은 #26, #62, #67 (월별 증빙·지급 잠금·LEGACY 원본 보존) 및 호출부 테스트와 함께 확인한다. */
 async function main(){
  if(!['validate','dry-run','apply','verify','rollback','link-project'].includes(mode))throw Error('MODE');
  await prepareReport();

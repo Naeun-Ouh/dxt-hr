@@ -1,7 +1,13 @@
+/**
+ * [업무 안내 · Issue #67]
+ * 직원별 월 경비·증빙·지급 잠금: HTTP 입력을 받아 서버에서 권한과 대상 범위를 검사하고 허용된 응답만 돌려준다.
+ * 관련 정책: #26, #62, #67 (월별 증빙·지급 잠금·LEGACY 원본 보존). 오류·예외는 호출자에게 전달하며 접근 범위를 넓혀 해결하지 않는다.
+ */
 import { requireCapability } from '@/lib/auth/access';
 import { employeeClient } from '@/lib/employees/data';
 import { isUuid } from '@/lib/employees/validation';
 import { can } from '@/lib/permissions';
+/** GET: HTTP 입력을 받아 서버에서 권한과 대상 범위를 검사하고 허용된 응답만 돌려준다. 관련 변경은 #26, #62, #67 (월별 증빙·지급 잠금·LEGACY 원본 보존) 및 호출부 테스트와 함께 확인한다. */
 export async function GET(_request:Request,{params}:{params:Promise<{id:string}>}) {
  const principal=await requireCapability('EMPLOYEE_ACCESS'),{id}=await params;
  const denied=()=>new Response('Not found',{status:404,headers:{'Cache-Control':'private, no-store'}});if(!isUuid(id))return denied();

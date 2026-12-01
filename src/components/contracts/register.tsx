@@ -1,3 +1,8 @@
+/**
+ * [업무 안내 · Issue #67]
+ * 근로계약·본인 서명·회사 직인: 허용된 업무 데이터로 화면과 입력을 구성한다. 화면에 숨기는 것만으로 접근을 허용하거나 차단하지 않는다.
+ * 관련 정책: #35, #67 및 docs/PERMISSIONS.md. 오류·예외는 호출자에게 전달하며 접근 범위를 넓혀 해결하지 않는다.
+ */
 'use client';
 import Link from 'next/link';
 import {useState} from 'react';
@@ -5,6 +10,7 @@ import {DataTable,EmptyState,StatusTag,SummaryStrip} from '@/components/ui/primi
 import {GridToolbar,SearchInput} from '@/components/ui/workspace';
 import {STATUS_LABELS,seoulTime} from '@/lib/contracts/types';
 import {matchesContract,overdue,seoulDate,type ContractEntry} from '@/lib/contracts/register';
+/** ContractRegister: 허용된 업무 데이터로 화면과 입력을 구성한다. 화면에 숨기는 것만으로 접근을 허용하거나 차단하지 않는다. 관련 변경은 #35, #67 및 docs/PERMISSIONS.md 및 호출부 테스트와 함께 확인한다. */
 export function ContractRegister({rows,admin,today}:{rows:ContractEntry[];admin:boolean;today:string}){
  const [search,setSearch]=useState(''),[status,setStatus]=useState(''),[from,setFrom]=useState(''),[until,setUntil]=useState('');
  const visible=rows.filter(r=>matchesContract(r,status,today,admin)&&`${r.name} ${r.email} 근로계약 ${seoulDate(r.createdAt)} ${r.sentAt?seoulDate(r.sentAt):''} ${r.dueDate||''}`.toLocaleLowerCase().includes(search.trim().toLocaleLowerCase())&&(!from||Boolean(r.sentAt&&seoulDate(r.sentAt)>=from))&&(!until||Boolean(r.sentAt&&seoulDate(r.sentAt)<=until)));

@@ -1,3 +1,8 @@
+/**
+ * [업무 안내 · Issue #67]
+ * 애플리케이션 실행과 통합 검증: 가상 입력의 정상 결과와 권한·오류 결과를 비교한다. 운영 원본이나 실제 지급을 사용하지 않는다.
+ * 관련 정책: #35, #67 및 docs/PERMISSIONS.md. 오류·예외는 호출자에게 전달하며 접근 범위를 넓혀 해결하지 않는다.
+ */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
@@ -9,7 +14,9 @@ import { colleagueId,leaderId } from './project-fixture';
 import { assetId,otherAssetId,assetValues } from './asset-fixture';
 import { transferInput } from '../src/lib/assets/validation';
 import type { PGlite } from '@electric-sql/pglite';
+/** today: 가상 입력의 정상 결과와 권한·오류 결과를 비교한다. 운영 원본이나 실제 지급을 사용하지 않는다. 관련 변경은 #35, #67 및 docs/PERMISSIONS.md 및 호출부 테스트와 함께 확인한다. */
 const today=()=>new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Seoul'});
+/** request: 가상 입력의 정상 결과와 권한·오류 결과를 비교한다. 운영 원본이나 실제 지급을 사용하지 않는다. 관련 변경은 #35, #67 및 docs/PERMISSIONS.md 및 호출부 테스트와 함께 확인한다. */
 async function request(db:PGlite,options:{id?:string;role?:string;asset?:string;recipient?:string;date?:string;assignment?:string}={}){
  const asset=options.asset||assetId;
  const assignment=options.assignment||(await db.query<{id:string}>('select id from asset_assignment where asset_id=$1 and returned_at is null',[asset])).rows[0]?.id;
@@ -17,6 +24,7 @@ async function request(db:PGlite,options:{id?:string;role?:string;asset?:string;
  await asUser(db,options.role||'employee',tx=>tx.query('select request_asset_transfer($1,$2,$3,$4,$5,$6)',[id,asset,assignment,options.recipient||colleagueId,options.date||today(),'handoff memo']));
  return id;
 }
+/** resolve: 가상 입력의 정상 결과와 권한·오류 결과를 비교한다. 운영 원본이나 실제 지급을 사용하지 않는다. 관련 변경은 #35, #67 및 docs/PERMISSIONS.md 및 호출부 테스트와 함께 확인한다. */
 const resolve=(db:PGlite,id:string,role='expense',action='CONFIRMED',force=false)=>asUser(db,role,tx=>tx.query('select resolve_asset_transfer($1,$2,$3)',[id,action,force]));
 test('migration preserves existing current and historical assignments without changing their identifiers/dates',async()=>{
  const db=await contractsDatabase();try{

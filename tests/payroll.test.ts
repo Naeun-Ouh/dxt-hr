@@ -1,6 +1,12 @@
+/**
+ * [업무 안내 · Issue #67]
+ * 별도 권한으로 보호되는 급여·상여·인상 기록: 가상 입력의 정상 결과와 권한·오류 결과를 비교한다. 운영 원본이나 실제 지급을 사용하지 않는다.
+ * 관련 정책: #67, #35 (별도 급여 권한·실제 지급 금지). 오류·예외는 호출자에게 전달하며 접근 범위를 넓혀 해결하지 않는다.
+ */
 /** 합성 급여만으로 분리 권한·불변 이력·중복 집계를 검증한다. 실제 지급이나 원본 이관은 없다. */
 import test from 'node:test';import assert from 'node:assert/strict';import {readFileSync} from 'node:fs';import {randomUUID} from 'node:crypto';
 import {contractsDatabase} from './contracts-fixture';import {asUser,personId,ring} from './domain-fixture';import {idFor} from './e2e/fixtures';import {encryptValue} from '../src/lib/employees/encryption';import {validatePayroll,payrollSummary} from '../src/lib/payroll/validation';import {can,type Principal} from '../src/lib/permissions';import type {PayrollView} from '../src/lib/payroll/types';
+/** fixture: 가상 입력의 정상 결과와 권한·오류 결과를 비교한다. 운영 원본이나 실제 지급을 사용하지 않는다. 관련 변경은 #67, #35 (별도 급여 권한·실제 지급 금지) 및 호출부 테스트와 함께 확인한다. */
 async function fixture(){const db=await contractsDatabase();await db.exec(readFileSync('supabase/migrations/20261201131129_payroll_records.sql','utf8'));return db;}
 const base={id:randomUUID(),employee:personId,period:'2026-12',kind:'PAYROLL',status:'VERIFIED',source:'TEST-12',gross:'3000000',paid:'2800000',paidDate:'2026-12-15',effectiveDate:'',reason:'합성 원본 확인',reference:'TEST sheet row 1',included:'',previous:''};
 test('payroll unknown is not zero; gross, cash and included bonus do not double count',()=>{

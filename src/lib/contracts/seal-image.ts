@@ -1,8 +1,14 @@
+/**
+ * [업무 안내 · Issue #67]
+ * 근로계약·본인 서명·회사 직인: 공통 형식·설정·표현을 제공한다. 변경 시 호출 화면과 회귀 테스트의 호환성을 확인한다.
+ * 관련 정책: #35, #67 및 docs/PERMISSIONS.md. 오류·예외는 호출자에게 전달하며 접근 범위를 넓혀 해결하지 않는다.
+ */
 import sharp from 'sharp';
 import {createHash} from 'node:crypto';
 export const SEAL_MAX_BYTES=1024*1024;
 // Decode with strict bounds and re-encode: metadata, trailing payloads and animation
 // never reach Storage or PDF. Only PNG is accepted; MIME/extension alone are not trusted.
+/** normalizeSeal: 공통 형식·설정·표현을 제공한다. 변경 시 호출 화면과 회귀 테스트의 호환성을 확인한다. 관련 변경은 #35, #67 및 docs/PERMISSIONS.md 및 호출부 테스트와 함께 확인한다. */
 export async function normalizeSeal(input:Buffer){
  if(!input.length||input.length>SEAL_MAX_BYTES||!input.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10])))throw new Error('Invalid PNG');
  // Reject APNG animation chunks rather than silently taking a frame.

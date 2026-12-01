@@ -1,9 +1,16 @@
+/**
+ * [업무 안내 · Issue #67]
+ * 권한에 따른 메뉴·화면 진입과 공통 작업 공간: 허용된 업무 데이터로 화면과 입력을 구성한다. 화면에 숨기는 것만으로 접근을 허용하거나 차단하지 않는다.
+ * 관련 정책: #35, #67 및 docs/PERMISSIONS.md. 오류·예외는 호출자에게 전달하며 접근 범위를 넓혀 해결하지 않는다.
+ */
 'use client';
 import Link, {useLinkStatus} from 'next/link';
+/** NavigationPending: 허용된 업무 데이터로 화면과 입력을 구성한다. 화면에 숨기는 것만으로 접근을 허용하거나 차단하지 않는다. 관련 변경은 #35, #67 및 docs/PERMISSIONS.md 및 호출부 테스트와 함께 확인한다. */
 function NavigationPending(){const {pending}=useLinkStatus();return pending?<span role="status" className="navigation-pending" aria-label="화면 이동 중"> ···</span>:null;}
 import {usePathname,useSearchParams} from 'next/navigation';
 import type {Principal} from '@/lib/permissions';
 import {modeFor,workspaceFor,workspacesFor} from '@/lib/workspaces';
+/** WorkspaceNavigation: 허용된 업무 데이터로 화면과 입력을 구성한다. 화면에 숨기는 것만으로 접근을 허용하거나 차단하지 않는다. 관련 변경은 #35, #67 및 docs/PERMISSIONS.md 및 호출부 테스트와 함께 확인한다. */
 export function WorkspaceNavigation({principal,tabs=false}:{principal:Principal;tabs?:boolean}){
  const path=usePathname(),query=useSearchParams(),mode=modeFor(principal,path,query.get('workspace'));
  const workspaces=workspacesFor(principal,mode),active=workspaceFor(principal,mode,path),management=workspacesFor(principal,'admin');

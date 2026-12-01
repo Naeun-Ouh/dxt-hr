@@ -1,3 +1,8 @@
+/**
+ * [업무 안내 · Issue #67]
+ * 직원 기본정보와 별도 보호되는 인사정보: 허용된 업무 데이터로 화면과 입력을 구성한다. 화면에 숨기는 것만으로 접근을 허용하거나 차단하지 않는다.
+ * 관련 정책: #35, #67 및 docs/PERMISSIONS.md. 오류·예외는 호출자에게 전달하며 접근 범위를 넓혀 해결하지 않는다.
+ */
 import {EmployeeAssets} from '@/components/assets/employee-panel';
 import {hrDocuments} from '@/lib/hr-documents/data';
 import {HrDocumentsPanel} from '@/components/hr-documents/panel';
@@ -13,12 +18,15 @@ import { can, type Principal } from "@/lib/permissions";
 import { employeeDirectory, organizations, getEmployee, birthRecord, privateRecord, type SearchParams } from "@/lib/employees/data";
 import { EMPLOYEE_ROLE_LABELS, type Employee, type Organization } from "@/lib/employees/types";
 import { EmployeeForm, OrganizationForm, PrivatePanel } from "./forms";
+/** Status: 허용된 업무 데이터로 화면과 입력을 구성한다. 화면에 숨기는 것만으로 접근을 허용하거나 차단하지 않는다. 관련 변경은 #35, #67 및 docs/PERMISSIONS.md 및 호출부 테스트와 함께 확인한다. */
 export function Status({ status }: { status: Employee["employment_status"] }) {
   return <StatusTag status={status}>{status === "ACTIVE" ? "재직" : "퇴사"}</StatusTag>;
 }
+/** Person: 허용된 업무 데이터로 화면과 입력을 구성한다. 화면에 숨기는 것만으로 접근을 허용하거나 차단하지 않는다. 관련 변경은 #35, #67 및 docs/PERMISSIONS.md 및 호출부 테스트와 함께 확인한다. */
 function Person({ person }: { person: Employee }) {
   return <span className="person-cell"><span className="person-avatar">{person.name.slice(0, 1)}</span><span><strong>{person.name}</strong><small>{person.company_email}</small></span></span>;
 }
+/** EmployeeList: 허용된 업무 데이터로 화면과 입력을 구성한다. 화면에 숨기는 것만으로 접근을 허용하거나 차단하지 않는다. 관련 변경은 #35, #67 및 docs/PERMISSIONS.md 및 호출부 테스트와 함께 확인한다. */
 export async function EmployeeList({ admin, query }: { admin: boolean; query: SearchParams }) {
   const [{ employees, filters, count, pageSize }, departments] = await Promise.all([employeeDirectory(query), organizations()]);
   const base = admin ? "/admin/employees" : "/people";
@@ -41,10 +49,12 @@ export async function EmployeeList({ admin, query }: { admin: boolean; query: Se
     </section>
   </>;
 }
+/** EmployeeEditor: 허용된 업무 데이터로 화면과 입력을 구성한다. 화면에 숨기는 것만으로 접근을 허용하거나 차단하지 않는다. 관련 변경은 #35, #67 및 docs/PERMISSIONS.md 및 호출부 테스트와 함께 확인한다. */
 export async function EmployeeEditor({ id, principal }: { id?: string; principal: Principal }) {
   const [departments, employee, birth] = await Promise.all([organizations(), id ? getEmployee(id) : undefined, id ? birthRecord(id) : undefined]);
   return <><PageHeader title={<>{employee ? "직원 프로필 수정" : "신규 직원 프로필 생성"}</>} description={<>사내 정보 및 운영 관리를 위한 임직원 프로필을 {employee ? "수정" : "등록"}합니다.</>}></PageHeader><EmployeeForm key={id || "new"} employee={employee} departments={departments} privateAccess={can(principal, "PRIVATE_HR_ACCESS")} hasBirth={Boolean(birth)} /></>;
 }
+/** EmployeeDetail: 허용된 업무 데이터로 화면과 입력을 구성한다. 화면에 숨기는 것만으로 접근을 허용하거나 차단하지 않는다. 관련 변경은 #35, #67 및 docs/PERMISSIONS.md 및 호출부 테스트와 함께 확인한다. */
 export async function EmployeeDetail({ id, admin, principal, query }: { id: string; admin: boolean; principal: Principal; query: SearchParams }) {
   const [employee, departments] = await Promise.all([getEmployee(id), organizations()]);
   const careerVisible = await canViewEmployeeCareer(id);
@@ -70,13 +80,16 @@ export async function EmployeeDetail({ id, admin, principal, query }: { id: stri
     {tab === 'documents' && docs ? <HrDocumentsPanel employeeId={id} documents={docs.documents} manage={docs.manage} history={query.history==='1'} base={base}/> : tab === 'private' ? <SectionCard><h2>인사정보</h2><p>대표와 지정 관리자만 열람할 수 있습니다.</p><PrivatePanel key={`${id}-${privateData?.version||0}`} id={id} version={privateData?.version||0} hasBirth={Boolean(privateBirth)}/></SectionCard> : tab === "contracts" ? <EmployeeContractTab id={id} principal={principal}/> : tab === "profile" ? <SectionCard><h2>기본 / 근무 정보</h2><dl className="profile-facts">{[["역할", employee.roles.map(role => EMPLOYEE_ROLE_LABELS[role]).join(" · ")], ["이름", employee.name], ["영문명", employee.english_name], ["회사 이메일", employee.company_email], ["휴대폰 번호", employee.phone], ["부서", departments.find(d => d.id === employee.department_id)?.name], ["직책", employee.title], ["입사일", employee.hire_date], ["근무지", employee.work_location]].map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value || "—"}</dd></div>)}</dl></SectionCard> : tab === "projects" || tab === "career" ? <EmployeeProjectTab id={id} career={tab === "career"}/> : <EmployeeAssets employeeId={id}/>}
   </>;
 }
+/** HrPrivateScreen: 허용된 업무 데이터로 화면과 입력을 구성한다. 화면에 숨기는 것만으로 접근을 허용하거나 차단하지 않는다. 관련 변경은 #35, #67 및 docs/PERMISSIONS.md 및 호출부 테스트와 함께 확인한다. */
 export async function HrPrivateScreen({ id, query }: { id: string; query: SearchParams }) {
   const [employee, record, birth] = await Promise.all([getEmployee(id), privateRecord(id), birthRecord(id)]);
   return <><PageHeader title={<>{employee.name} · HR Private</>} description={<>민감 인사정보는 대표와 지정 관리자만 열람할 수 있습니다.</>}></PageHeader><Link className="text-link" href={`/admin/employees/${id}`}>직원 프로필로 돌아가기</Link>{query.saved === "1" && <p role="status" className="success-notice">민감정보가 저장되었습니다.</p>}<PrivatePanel key={`${id}-${record?.version || 0}`} id={id} version={record?.version || 0} hasBirth={Boolean(birth)} /></>;
 }
+/** OrganizationTree: 허용된 업무 데이터로 화면과 입력을 구성한다. 화면에 숨기는 것만으로 접근을 허용하거나 차단하지 않는다. 관련 변경은 #35, #67 및 docs/PERMISSIONS.md 및 호출부 테스트와 함께 확인한다. */
 function OrganizationTree({ rows, parent, admin, trail = [] }: { rows: Organization[]; parent: string | null; admin: boolean; trail?: string[] }) {
   return <ul className="organization-tree">{rows.filter(o => o.parent_id === parent && !trail.includes(o.id)).map(o => <li key={o.id}><div><strong>{o.name}</strong><span>{o.type || ""}</span><Link className="text-link" href={`/people?department=${o.id}`}>직원 보기</Link>{admin && <Link className="text-link" href={`/organization?edit=${o.id}`}>수정</Link>}</div><OrganizationTree rows={rows} parent={o.id} admin={admin} trail={[...trail, o.id]} /></li>)}</ul>;
 }
+/** OrganizationScreen: 허용된 업무 데이터로 화면과 입력을 구성한다. 화면에 숨기는 것만으로 접근을 허용하거나 차단하지 않는다. 관련 변경은 #35, #67 및 docs/PERMISSIONS.md 및 호출부 테스트와 함께 확인한다. */
 export async function OrganizationScreen({ principal, query }: { principal: Principal; query: SearchParams }) {
   const rows = await organizations(), admin = can(principal, "EMPLOYEE_MANAGE");
   const peopleResult = admin ? await (await employeeClient()).from("employee").select("id,name").order("name") : null;

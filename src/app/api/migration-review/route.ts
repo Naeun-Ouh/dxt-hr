@@ -1,3 +1,8 @@
+/**
+ * [업무 안내 · Issue #67]
+ * 원본 보존과 데이터 이관 후보 검토: HTTP 입력을 받아 서버에서 권한과 대상 범위를 검사하고 허용된 응답만 돌려준다.
+ * 관련 정책: #35, #67 및 docs/PERMISSIONS.md. 오류·예외는 호출자에게 전달하며 접근 범위를 넓혀 해결하지 않는다.
+ */
 import { currentPrincipal } from '@/lib/auth/access';
 import { can } from '@/lib/permissions';
 import { readRows } from '@/lib/operations/data';
@@ -5,6 +10,7 @@ import { boundedBody, previewMigration } from '@/lib/migration/review';
 export const dynamic='force-dynamic';
 export const runtime='nodejs';
 const headers={'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'};
+/** POST: HTTP 입력을 받아 서버에서 권한과 대상 범위를 검사하고 허용된 응답만 돌려준다. 관련 변경은 #35, #67 및 docs/PERMISSIONS.md 및 호출부 테스트와 함께 확인한다. */
 export async function POST(request:Request){
  const principal=await currentPrincipal();
  if(!principal||!can(principal,'PRIVATE_HR_ACCESS'))return Response.json({error:'접근할 수 없습니다.'},{status:404,headers});

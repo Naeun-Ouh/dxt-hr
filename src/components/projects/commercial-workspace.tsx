@@ -1,3 +1,8 @@
+/**
+ * [업무 안내 · Issue #67]
+ * 대표자 전용 공식 프로젝트·계약·투입 정보: 허용된 업무 데이터로 화면과 입력을 구성한다. 화면에 숨기는 것만으로 접근을 허용하거나 차단하지 않는다.
+ * 관련 정책: #63, #35, #67 (공식 투입과 개인 Career 독립). 오류·예외는 호출자에게 전달하며 접근 범위를 넓혀 해결하지 않는다.
+ */
 'use client';
 import {useRef,useState,useTransition} from 'react';
 import {useRouter} from 'next/navigation';
@@ -7,6 +12,7 @@ import {saveCommercial,archiveProject,uploadProjectDocument,setCatalogVisibility
 import {VAT,VERIFICATION,type ContractRow,type MonthRow,type ProjectDocument} from '@/lib/projects/commercial';
 import type {Assignment,Project} from '@/lib/projects/types';
 type Props={project:Project;contracts:ContractRow[];months:MonthRow[];documents:ProjectDocument[];assignments:Assignment[];employees:{id:string;name:string;employment_status:string}[]};
+/** CommercialWorkspace: 허용된 업무 데이터로 화면과 입력을 구성한다. 화면에 숨기는 것만으로 접근을 허용하거나 차단하지 않는다. 관련 변경은 #63, #35, #67 (공식 투입과 개인 Career 독립) 및 호출부 테스트와 함께 확인한다. */
 export function CommercialWorkspace({project,contracts,months,documents,assignments,employees}:Props){
  const [cs,setCs]=useState(contracts),[ms,setMs]=useState(months),[message,setMessage]=useState(''),[pending,start]=useTransition(),[preview,setPreview]=useState<{contracts:ContractRow[];months:MonthRow[]}|null>(null),[year,setYear]=useState(''),router=useRouter(),file=useRef<HTMLInputElement>(null);
  const archived=!!project.archived_at;

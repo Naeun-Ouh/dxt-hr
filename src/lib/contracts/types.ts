@@ -1,3 +1,8 @@
+/**
+ * [업무 안내 · Issue #67]
+ * 근로계약·본인 서명·회사 직인: 공통 형식·설정·표현을 제공한다. 변경 시 호출 화면과 회귀 테스트의 호환성을 확인한다.
+ * 관련 정책: #35, #67 및 docs/PERMISSIONS.md. 오류·예외는 호출자에게 전달하며 접근 범위를 넓혀 해결하지 않는다.
+ */
 export const CONTRACT_COLUMNS='id,employee_id,employee_snapshot,template_id,status,current_version,created_by,created_at,sent_at,first_viewed_at,employee_signed_at,company_signed_at,completed_at,pdf_path,pdf_sha256,signing_due_date,due_version';
 export const VERSION_COLUMNS='contract_id,version,encrypted_body,body_sha256,created_by,created_at';
 export const SIGNATURE_COLUMNS='contract_id,version,party,actor_id,signed_at,body_sha256,evidence,auth_session_id,authenticated_email,auth_provider,company_seal_id,company_name,representative_name';
@@ -11,6 +16,7 @@ export interface Signature {contract_id:string;version:number;party:'EMPLOYEE'|'
 export interface ContractReason {contract_id:string;action:string;encrypted_reason:string;created_at:string}
 export interface ContractEvent {id:string;contract_id:string;action:string;actor_id:string|null;occurred_at:string;details?:{previous_due_date?:string|null;due_date?:string|null}}
 export interface Template {id:string;name:string;encrypted_body:string;active:boolean;created_by:string;created_at:string}
+/** seoulTime: 공통 형식·설정·표현을 제공한다. 변경 시 호출 화면과 회귀 테스트의 호환성을 확인한다. 관련 변경은 #35, #67 및 docs/PERMISSIONS.md 및 호출부 테스트와 함께 확인한다. */
 export const seoulTime=(value:string|null)=>value?new Intl.DateTimeFormat('ko-KR',{timeZone:'Asia/Seoul',dateStyle:'medium',timeStyle:'medium'}).format(new Date(value)):'—';
 
 export const SEAL_COLUMNS="id,storage_path,sha256,company_name,representative_name,active,ready,uploaded_at,uploaded_by";

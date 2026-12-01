@@ -1,11 +1,18 @@
+/**
+ * [업무 안내 · Issue #67]
+ * 휴가 신청·승인·원장·근무일: 가상 입력의 정상 결과와 권한·오류 결과를 비교한다. 운영 원본이나 실제 지급을 사용하지 않는다.
+ * 관련 정책: #4, #35, #67 (원장·출근 근거·미확정 지급 금지). 오류·예외는 호출자에게 전달하며 접근 범위를 넓혀 해결하지 않는다.
+ */
 import test from 'node:test';import assert from 'node:assert/strict';
 import {simulate as simulateRaw,requiredPeriods,blankEvidence,annualDays,validDay,type Criteria,type Person,type Entry} from '../src/lib/leave-simulation/engine';
 import {parseCriteria} from '../src/lib/leave-simulation/input';
 import {exportSimulation} from '../src/lib/leave-simulation/export';
 import ExcelJS from 'exceljs';
+/** simulate: 가상 입력의 정상 결과와 권한·오류 결과를 비교한다. 운영 원본이나 실제 지급을 사용하지 않는다. 관련 변경은 #4, #35, #67 (원장·출근 근거·미확정 지급 금지) 및 호출부 테스트와 함께 확인한다. */
 const simulate=(p:Person[],l:Entry[],c:Criteria)=>simulateRaw(p,l,c,'2027-12-31');
 const opening:Entry={id:'opening',employee_id:'10000000-0000-4000-8000-000000000001',year:2026,bucket:'ANNUAL',event_type:'ADJUSTMENT',amount_delta:41,source_id:'source-opening',occurred_at:'2026-01-01T00:00:00Z'};
 const person:Person={id:'10000000-0000-4000-8000-000000000001',name:'TEST 직원',department:'TEST 부서',hire_date:'2024-01-01',employment_status:'ACTIVE',version:1};
+/** criteria: 가상 입력의 정상 결과와 권한·오류 결과를 비교한다. 운영 원본이나 실제 지급을 사용하지 않는다. 관련 변경은 #4, #35, #67 (원장·출근 근거·미확정 지급 금지) 및 호출부 테스트와 함께 확인한다. */
 function criteria(p=person):Criteria{const e=blankEvidence(p);e.applicability='APPLIES';e.applicabilitySource='TEST source';e.priorFiscalGranted=41;e.alreadyGranted=0;e.reconciliationSource='TEST reconciliation';e.periods=requiredPeriods(p.hire_date,'2027-01-01',2027).map(p=>({key:p.key,result:'QUALIFIED',source:'TEST attendance'}));return {asOf:'2027-01-01',year:2027,policyReference:'TEST policy',rounding:'EXACT',evidence:[e]};}
 test('unknown is blocked, no original 20 records or grant writes invented',()=>{const c=criteria();c.evidence=[];const report=simulate([person],[],c);assert.equal(report.rows.length,1);assert.equal(report.rows[0].candidate,null);assert.equal(report.rows[0].statutoryTotal,null);assert.equal(report.rows[0].newDays,null);assert.ok(report.rows[0].blockers.length>0);assert.equal(report.applyAuthorized,false);assert.equal(simulate([],[],{...c,evidence:[]}).rows.length,0);});
 test('proven attendance produces tenure additions, monthly first year and separate comparison',()=>{const r=simulate([person],[opening],criteria()).rows[0];assert.equal(r.candidate,16);assert.equal(r.addition,1);assert.equal(r.statutoryTotal,57);assert.equal(r.fiscalTotal,57);assert.equal(r.difference,0);assert.equal(r.blockers.length,0);assert.equal(annualDays(21),25);assert.equal(annualDays(50),25);});

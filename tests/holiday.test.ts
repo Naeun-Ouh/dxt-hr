@@ -1,3 +1,8 @@
+/**
+ * [업무 안내 · Issue #67]
+ * 애플리케이션 실행과 통합 검증: 가상 입력의 정상 결과와 권한·오류 결과를 비교한다. 운영 원본이나 실제 지급을 사용하지 않는다.
+ * 관련 정책: #4, #35, #67 (원장·출근 근거·미확정 지급 금지). 오류·예외는 호출자에게 전달하며 접근 범위를 넓혀 해결하지 않는다.
+ */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -5,6 +10,7 @@ import {randomUUID} from 'node:crypto';
 import {leaveDatabase,approvedLeaveId} from './leave-fixture';
 import {asUser,personId} from './domain-fixture';
 import {workingDays} from '../src/lib/leave/validation';
+/** database: 가상 입력의 정상 결과와 권한·오류 결과를 비교한다. 운영 원본이나 실제 지급을 사용하지 않는다. 관련 변경은 #4, #35, #67 (원장·출근 근거·미확정 지급 금지) 및 호출부 테스트와 함께 확인한다. */
 async function database(){const db=await leaveDatabase();await db.exec(readFileSync('supabase/migrations/20261124221310_leave_holiday_calendar.sql','utf8'));return db;}
 test('verified 2026 holidays and coverage enforce same SQL/client workdays, halves and amendments',async()=>{const db=await database();try{
  for(const date of ['2026-05-01','2026-07-17','2026-10-05','2026-10-09','2026-10-10'])for(const unit of ['FULL_DAY','AM_HALF'])await assert.rejects(asUser(db,'employee',tx=>tx.query('select leave_days($1,$1,$2)',[date,unit])),/NO_WORKDAY/);

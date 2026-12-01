@@ -1,8 +1,14 @@
+/**
+ * [업무 안내 · Issue #67]
+ * 직원별 비공개 인사서류: 입력 자료를 업무 규칙으로 계산·검증한다. 원본이 없으면 임의의 정상값을 만들지 않는다.
+ * 관련 정책: #35, #67 및 docs/PERMISSIONS.md. 오류·예외는 호출자에게 전달하며 접근 범위를 넓혀 해결하지 않는다.
+ */
 import {createHash} from 'node:crypto';
 import sharp from 'sharp';
 import {PDFDocument} from 'pdf-lib';
 import {MAX_DOCUMENT_BYTES,DOCUMENT_SIZE_MESSAGE} from './types';
 export {MAX_DOCUMENT_BYTES} from './types';
+/** validateDocument: 입력 자료를 업무 규칙으로 계산·검증한다. 원본이 없으면 임의의 정상값을 만들지 않는다. 관련 변경은 #35, #67 및 docs/PERMISSIONS.md 및 호출부 테스트와 함께 확인한다. */
 export async function validateDocument(file:File){
  if(file.size>MAX_DOCUMENT_BYTES)throw new Error(DOCUMENT_SIZE_MESSAGE);
  if(!file.size||!file.name||file.name.length>200||/[\x00-\x1f\x7f/\\]/.test(file.name))throw new Error('파일명과 파일 내용을 확인해 주세요.');

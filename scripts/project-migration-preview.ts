@@ -1,8 +1,14 @@
+/**
+ * [업무 안내 · Issue #67]
+ * 원본 보존과 데이터 이관 후보 검토: 명시적으로 실행한 점검·변환 작업을 담당한다. 운영 적용은 별도 승인 범위다.
+ * 관련 정책: #63, #35, #67 (공식 투입과 개인 Career 독립). 오류·예외는 호출자에게 전달하며 접근 범위를 넓혀 해결하지 않는다.
+ */
 import {open,readFile,realpath,stat} from 'node:fs/promises';
 import {dirname,resolve,relative,sep} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {previewProjectMigration,type Master} from '../src/lib/project-migration/dry-run';
 
+/** run: 명시적으로 실행한 점검·변환 작업을 담당한다. 운영 적용은 별도 승인 범위다. 관련 변경은 #63, #35, #67 (공식 투입과 개인 Career 독립) 및 호출부 테스트와 함께 확인한다. */
 async function run(){
  const opts:Record<string,string>={};const args=process.argv.slice(2);
  for(let i=0;i<args.length;i+=2){const key=args[i];if(!['--source','--master','--out','--format'].includes(key)||Object.hasOwn(opts,key)||!args[i+1])throw Error('ARGS');opts[key]=args[i+1];}

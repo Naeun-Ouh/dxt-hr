@@ -1,3 +1,8 @@
+/**
+ * [업무 안내 · Issue #67]
+ * 입퇴사·공지·경조사 운영: 가상 입력의 정상 결과와 권한·오류 결과를 비교한다. 운영 원본이나 실제 지급을 사용하지 않는다.
+ * 관련 정책: #35, #67 및 docs/PERMISSIONS.md. 오류·예외는 호출자에게 전달하며 접근 범위를 넓혀 해결하지 않는다.
+ */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
@@ -67,10 +72,12 @@ test('announcements require explicit admin capability and private family registr
  assert.equal((await db.query('select * from family_registration')).rows.length,2);
  }finally{await db.close();}});
 
+/** mailStore: 가상 입력의 정상 결과와 권한·오류 결과를 비교한다. 운영 원본이나 실제 지급을 사용하지 않는다. 관련 변경은 #35, #67 및 docs/PERMISSIONS.md 및 호출부 테스트와 함께 확인한다. */
 function mailStore(db:Awaited<ReturnType<typeof operationsDatabase>>):MailStore{
  return {enqueue:async id=>{await asService(db,tx=>tx.query('select enqueue_company_mail($1,$2)',[id||null,!id]));},claim:async id=>(await asService(db,tx=>tx.query<{result:MailClaim|null}>('select claim_company_mail($1) result',[id||null]))).rows[0].result,finish:async(c,id,uncertain)=>{await asService(db,tx=>tx.query('select finish_company_mail($1,$2,$3,$4)',[c.id,c.token,id,uncertain]));}};
 }
 const config={clientId:'test',clientSecret:'test',refreshToken:'test',sender:'shared@example.test'};
+/** fakeMail: 가상 입력의 정상 결과와 권한·오류 결과를 비교한다. 운영 원본이나 실제 지급을 사용하지 않는다. 관련 변경은 #35, #67 및 docs/PERMISSIONS.md 및 호출부 테스트와 함께 확인한다. */
 const fakeMail=(sent:string[],fail=false):typeof fetch=>async(input,init)=>{if(String(input).includes('oauth2'))return Response.json({access_token:'test-token'});const raw=JSON.parse(String(init?.body)).raw;sent.push(Buffer.from(raw,'base64url').toString());if(fail)throw new Error('Ambiguous network timeout');return Response.json({id:'test-message-'+sent.length});};
 
 test('birthday/calendar scope, 09:00 timing, CEO-only family routing and duplicate job execution',async()=>{const db=await operationsDatabase({dormantMail:true});try{

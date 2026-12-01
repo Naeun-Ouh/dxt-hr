@@ -1,1 +1,4 @@
+/* [업무 안내 · Issue #67]
+휴가 신청·승인·원장·근무일: 허용된 업무 데이터로 화면과 입력을 구성한다. 화면에 숨기는 것만으로 접근을 허용하거나 차단하지 않는다.
+관련 정책: #4, #35, #67 (원장·출근 근거·미확정 지급 금지). 오류·예외는 호출자에게 전달하며 접근 범위를 넓혀 해결하지 않는다. */
 .fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin:12px 0}.fields label{display:flex;flex-direction:column;gap:4px}.secondary{display:block;color:var(--text-secondary);font-size:12px;max-width:250px}.drawer{display:flex;flex-direction:column;gap:12px}.proof{display:grid;grid-template-columns:minmax(160px,1fr) 95px minmax(130px,1fr);gap:8px;align-items:center;border-bottom:1px solid var(--border);padding-bottom:8px}.proof small{display:block;color:var(--text-secondary);font-weight:400}.digest{overflow-wrap:anywhere}.review{display:flex;align-items:center;gap:8px}@media(max-width:650px){.proof{grid-template-columns:1fr}.fields{grid-template-columns:1fr}}

@@ -1,9 +1,15 @@
+/**
+ * [업무 안내 · Issue #67]
+ * 직원이 작성하는 개인 경력과 프로필: HTTP 입력을 받아 서버에서 권한과 대상 범위를 검사하고 허용된 응답만 돌려준다.
+ * 관련 정책: #63, #35, #67 (공식 투입과 개인 Career 독립). 오류·예외는 호출자에게 전달하며 접근 범위를 넓혀 해결하지 않는다.
+ */
 import {currentEmployeeId,currentPrincipal} from '@/lib/auth/access';
 import {can} from '@/lib/permissions';
 import {employeeClient} from '@/lib/employees/data';
 import {isUuid} from '@/lib/employees/validation';
 import {careerWorkspace} from '@/lib/career/data';
 import {careerWorkbook} from '@/lib/career/export';
+/** POST: HTTP 입력을 받아 서버에서 권한과 대상 범위를 검사하고 허용된 응답만 돌려준다. 관련 변경은 #63, #35, #67 (공식 투입과 개인 Career 독립) 및 호출부 테스트와 함께 확인한다. */
 export async function POST(request:Request){
  const headers={'Cache-Control':'private, no-store'};
  const principal=await currentPrincipal();if(!principal||!can(principal,'EMPLOYEE_ACCESS'))return new Response('Forbidden',{status:403,headers});

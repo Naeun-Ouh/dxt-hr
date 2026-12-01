@@ -1,6 +1,12 @@
+/**
+ * [업무 안내 · Issue #67]
+ * 휴가 신청·승인·원장·근무일: 가상 입력의 정상 결과와 권한·오류 결과를 비교한다. 운영 원본이나 실제 지급을 사용하지 않는다.
+ * 관련 정책: #4, #35, #67 (원장·출근 근거·미확정 지급 금지). 오류·예외는 호출자에게 전달하며 접근 범위를 넓혀 해결하지 않는다.
+ */
 import {test} from 'node:test';import assert from 'node:assert/strict';
 import {balanceExperience,requestExperience,annualGrantEvidence} from '../src/lib/leave/experience';
 import type {Source,LeaveRequest,Ledger} from '../src/lib/leave/types';
+/** source: 가상 입력의 정상 결과와 권한·오류 결과를 비교한다. 운영 원본이나 실제 지급을 사용하지 않는다. 관련 변경은 #4, #35, #67 (원장·출근 근거·미확정 지급 금지) 및 호출부 테스트와 함께 확인한다. */
 const source=(bucket:Source['bucket'],balance:number,extra:Partial<Source>={}):Source=>({id:bucket,year:2026,bucket,balance,usable_balance:balance,validity_confirmed:true,valid_from:'2026-01-01',valid_until:'2026-12-31',receiving_year:2026,note:'synthetic',version:1,...extra});
 test('balances separate pending birthday, unknown and unconfirmed entitlements',()=>{
  const sources=[source('ANNUAL',5),source('CARRYOVER',2,{validity_confirmed:false,valid_from:null,valid_until:null})];

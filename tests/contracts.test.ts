@@ -1,3 +1,8 @@
+/**
+ * [업무 안내 · Issue #67]
+ * 근로계약·본인 서명·회사 직인: 가상 입력의 정상 결과와 권한·오류 결과를 비교한다. 운영 원본이나 실제 지급을 사용하지 않는다.
+ * 관련 정책: #35, #67 및 docs/PERMISSIONS.md. 오류·예외는 호출자에게 전달하며 접근 범위를 넓혀 해결하지 않는다.
+ */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { contractsDatabase,contractId,otherContractId,contractHash,contractItem,contractBody } from './contracts-fixture';
@@ -7,6 +12,7 @@ import { colleagueId } from './project-fixture';
 import { idFor } from './e2e/fixtures';
 import { contractPdf } from '../src/lib/contracts/pdf';
 import type { Contract,Signature } from '../src/lib/contracts/types';
+/** denied: 가상 입력의 정상 결과와 권한·오류 결과를 비교한다. 운영 원본이나 실제 지급을 사용하지 않는다. 관련 변경은 #35, #67 및 docs/PERMISSIONS.md 및 호출부 테스트와 함께 확인한다. */
 const denied=async(fn:()=>Promise<unknown>)=>{await assert.rejects(fn);};
 test('contract RLS isolates UUID, history, signatures, templates and team scope',async()=>{const db=await contractsDatabase();try{
  for(const role of ['employee','leader','it','expense']){

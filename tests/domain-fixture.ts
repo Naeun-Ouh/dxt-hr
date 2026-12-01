@@ -1,3 +1,8 @@
+/**
+ * [업무 안내 · Issue #67]
+ * 애플리케이션 실행과 통합 검증: 가상 입력의 정상 결과와 권한·오류 결과를 비교한다. 운영 원본이나 실제 지급을 사용하지 않는다.
+ * 관련 정책: #35, #67 및 docs/PERMISSIONS.md. 오류·예외는 호출자에게 전달하며 접근 범위를 넓혀 해결하지 않는다.
+ */
 import { PGlite, type Transaction } from '@electric-sql/pglite';
 import { readFileSync } from 'node:fs';
 import { cases, idFor } from './e2e/fixtures';
@@ -6,6 +11,7 @@ export const personId = '10000000-0000-4000-8000-000000000001';
 export const departmentId = '20000000-0000-4000-8000-000000000001';
 export const testKeys = JSON.stringify({ test: Buffer.alloc(32, 7).toString('base64') });
 export const ring = parseKeyring(testKeys, 'test');
+/** domainDatabase: 가상 입력의 정상 결과와 권한·오류 결과를 비교한다. 운영 원본이나 실제 지급을 사용하지 않는다. 관련 변경은 #35, #67 및 docs/PERMISSIONS.md 및 호출부 테스트와 함께 확인한다. */
 export async function domainDatabase() {
  const db = new PGlite();
  await db.exec(`create role anon; create role authenticated; create role service_role;
@@ -24,6 +30,7 @@ export async function domainDatabase() {
  await db.query('insert into employee_private_hr(employee_id,encrypted_payload) values($1,$2)',[personId,encryptValue(JSON.stringify({resident_registration_number:'900102-1234567',address:'테스트 전용 주소',bank_name:'테스트은행',bank_account:'000-test-123',salary:'50000000',emergency_contact:'테스트 연락처'}),`${personId}:private`,ring)]);
  return db;
 }
+/** asUser: 가상 입력의 정상 결과와 권한·오류 결과를 비교한다. 운영 원본이나 실제 지급을 사용하지 않는다. 관련 변경은 #35, #67 및 docs/PERMISSIONS.md 및 호출부 테스트와 함께 확인한다. */
 export async function asUser<T>(db: PGlite,name: string, fn: (tx: Transaction)=>Promise<T>) {
  return db.transaction(async tx=>{await tx.exec('set local role authenticated'); await tx.query("select set_config('request.jwt.claim.sub',$1,true)",[idFor(name)]); return fn(tx);});
 }

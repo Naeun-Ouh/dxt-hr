@@ -1,5 +1,11 @@
+/**
+ * [업무 안내 · Issue #67]
+ * 직원이 작성하는 개인 경력과 프로필: 공통 형식·설정·표현을 제공한다. 변경 시 호출 화면과 회귀 테스트의 호환성을 확인한다.
+ * 관련 정책: #63, #35, #67 (공식 투입과 개인 Career 독립). 오류·예외는 호출자에게 전달하며 접근 범위를 넓혀 해결하지 않는다.
+ */
 import ExcelJS from 'exceljs';
 import type {CareerProfile,CareerRecord} from './types';
+/** careerWorkbook: 공통 형식·설정·표현을 제공한다. 변경 시 호출 화면과 회귀 테스트의 호환성을 확인한다. 관련 변경은 #63, #35, #67 (공식 투입과 개인 Career 독립) 및 호출부 테스트와 함께 확인한다. */
 export async function careerWorkbook(people:{id:string;name:string;title:string;hire_date:string}[],profiles:CareerProfile[],careers:CareerRecord[],catalog:{id:string;name:string}[]){
  const book=new ExcelJS.Workbook(),profile=book.addWorksheet('인력 프로필'),projects=book.addWorksheet('선택 프로젝트 경력');
  profile.addRow(['이름','직책','DXT 입사일','IT 경력 시작일','학력','이전 근무','자격증','역할','기술','본인 확인 시각']);

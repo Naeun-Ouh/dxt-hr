@@ -1,7 +1,13 @@
+/**
+ * [업무 안내 · Issue #67]
+ * 장비 보유·인계와 비밀 계정 정보: 허용된 업무 데이터로 화면과 입력을 구성한다. 화면에 숨기는 것만으로 접근을 허용하거나 차단하지 않는다.
+ * 관련 정책: #35, #67 및 docs/PERMISSIONS.md. 오류·예외는 호출자에게 전달하며 접근 범위를 넓혀 해결하지 않는다.
+ */
 import Link from 'next/link';
 import {employeeAssets} from '@/lib/assets/data';
 import {ASSET_TYPES,ASSET_STATUSES} from '@/lib/assets/types';
 import {SectionCard,DataTable,EmptyState,StatusTag} from '@/components/ui/primitives';
+/** EmployeeAssets: 허용된 업무 데이터로 화면과 입력을 구성한다. 화면에 숨기는 것만으로 접근을 허용하거나 차단하지 않는다. 관련 변경은 #35, #67 및 docs/PERMISSIONS.md 및 호출부 테스트와 함께 확인한다. */
 export async function EmployeeAssets({employeeId}:{employeeId:string}){
  const {assets,own}=await employeeAssets(employeeId);
  return <SectionCard><div className="heading-row"><h2>현재 사용 장비</h2>{own&&<Link className="button" href="/assets/me">내 장비 · 인계 및 전체 이력</Link>}</div>

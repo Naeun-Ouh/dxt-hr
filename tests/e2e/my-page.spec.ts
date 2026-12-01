@@ -1,3 +1,8 @@
+/**
+ * [업무 안내 · Issue #67]
+ * 로그인한 직원의 업무 현황: 가상 입력의 정상 결과와 권한·오류 결과를 비교한다. 운영 원본이나 실제 지급을 사용하지 않는다.
+ * 관련 정책: #35, #67 및 docs/PERMISSIONS.md. 오류·예외는 호출자에게 전달하며 접근 범위를 넓혀 해결하지 않는다.
+ */
 import {test,expect} from '@playwright/test';
 import {loginAs,tokenFor} from './fixtures';
 const self='10000000-0000-4000-8000-000000000001',peer='10000000-0000-4000-8000-000000000002';

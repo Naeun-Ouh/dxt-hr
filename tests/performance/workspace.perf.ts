@@ -1,3 +1,8 @@
+/**
+ * [업무 안내 · Issue #67]
+ * 권한에 따른 메뉴·화면 진입과 공통 작업 공간: 가상 입력의 정상 결과와 권한·오류 결과를 비교한다. 운영 원본이나 실제 지급을 사용하지 않는다.
+ * 관련 정책: #35, #67 및 docs/PERMISSIONS.md. 오류·예외는 호출자에게 전달하며 접근 범위를 넓혀 해결하지 않는다.
+ */
 import {test,expect,type APIRequestContext,type Page} from '@playwright/test';
 import {mkdirSync,writeFileSync} from 'node:fs';
 import {join} from 'node:path';
@@ -9,6 +14,7 @@ type Counts={http:Record<string,Aggregate>;adapterSql:Aggregate};
 type Sample={readyMs:number;counts:Counts};
 const results:Record<string,{first:Sample;warm:Sample[];p50Ms:number;p95Ms:number}>={};
 const headers={'x-dxt-perf-control':'synthetic-only'};
+/** measure: 가상 입력의 정상 결과와 권한·오류 결과를 비교한다. 운영 원본이나 실제 지급을 사용하지 않는다. 관련 변경은 #35, #67 및 docs/PERMISSIONS.md 및 호출부 테스트와 함께 확인한다. */
 async function measure(page:Page,request:APIRequestContext,action:()=>Promise<void>):Promise<Sample>{
  await page.waitForLoadState('networkidle');
  expect((await request.post('http://localhost:54329/_performance',{headers})).ok()).toBeTruthy();
@@ -17,6 +23,7 @@ async function measure(page:Page,request:APIRequestContext,action:()=>Promise<vo
  const metrics=await request.get('http://localhost:54329/_performance',{headers});expect(metrics.ok()).toBeTruthy();
  return {readyMs,counts:await metrics.json() as Counts};
 }
+/** record: 가상 입력의 정상 결과와 권한·오류 결과를 비교한다. 운영 원본이나 실제 지급을 사용하지 않는다. 관련 변경은 #35, #67 및 docs/PERMISSIONS.md 및 호출부 테스트와 함께 확인한다. */
 function record(name:string,samples:Sample[]){for(const sample of samples){expect(sample.counts.adapterSql.errors).toBe(0);for(const aggregate of Object.values(sample.counts.http))expect(aggregate.errors).toBe(0);}const sorted=samples.slice(1).map(x=>x.readyMs).sort((a,b)=>a-b);results[name]={first:samples[0],warm:samples.slice(1),p50Ms:sorted[Math.ceil(sorted.length*.5)-1],p95Ms:sorted[Math.ceil(sorted.length*.95)-1]};}
 test.afterAll(()=>{
  const directory=process.env.DXT_PERF_OUTPUT||join(tmpdir(),'dxt-performance-results');mkdirSync(directory,{recursive:true});

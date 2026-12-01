@@ -1,8 +1,14 @@
+/**
+ * [업무 안내 · Issue #67]
+ * 근로계약·본인 서명·회사 직인: 허용된 업무 데이터로 화면과 입력을 구성한다. 화면에 숨기는 것만으로 접근을 허용하거나 차단하지 않는다.
+ * 관련 정책: #35, #67 및 docs/PERMISSIONS.md. 오류·예외는 호출자에게 전달하며 접근 범위를 넓혀 해결하지 않는다.
+ */
 import { PageHeader, SectionCard } from '@/components/ui/primitives';
 import Link from 'next/link';
 import {companySeals} from '@/lib/contracts/seals';
 import {seoulTime} from '@/lib/contracts/types';
 import {SealForm} from './seal-form';
+/** SealScreen: 허용된 업무 데이터로 화면과 입력을 구성한다. 화면에 숨기는 것만으로 접근을 허용하거나 차단하지 않는다. 관련 변경은 #35, #67 및 docs/PERMISSIONS.md 및 호출부 테스트와 함께 확인한다. */
 export async function SealScreen(){
  const seals=await companySeals(),active=seals.find(s=>s.active);
  return <div className="contracts-workspace"><PageHeader title={<>회사 직인 관리</>} description={<>회사 서명에 사용할 직인을 안전하게 관리합니다.</>}><Link className="text-link" href="/admin/contracts">← 근로계약 관리</Link></PageHeader>

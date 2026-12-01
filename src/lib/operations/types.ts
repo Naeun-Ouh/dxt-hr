@@ -1,3 +1,8 @@
+/**
+ * [업무 안내 · Issue #67]
+ * 입퇴사·공지·경조사 운영: 공통 형식·설정·표현을 제공한다. 변경 시 호출 화면과 회귀 테스트의 호환성을 확인한다.
+ * 관련 정책: #35, #67 및 docs/PERMISSIONS.md. 오류·예외는 호출자에게 전달하며 접근 범위를 넓혀 해결하지 않는다.
+ */
 export type OperationKind='onboarding'|'offboarding';
 export const TASK_LABELS={GMAIL:'Gmail',NOTION:'Notion',M365:'Microsoft 365',DEVICE:'장비 지급',WINDOWS:'Windows 확인',BUSINESS_CARD:'명함',LEAVE_SETUP:'휴가 설정',GUIDE:'사내 안내',SETTLEMENT:'급여/정산 외부 처리 확인'} as const;
 export const TASK_STATES={TODO:'대기',IN_PROGRESS:'진행중',DONE:'완료',NOT_APPLICABLE:'해당 없음'} as const;
@@ -19,4 +24,5 @@ export const REGISTRATION_COLUMNS='id,employee_id,category,event_date,title,deta
 export const POST_COLUMNS='registration_id,employee_id,category,event_date,title,body,published_at,version';
 export const TEMPLATE_COLUMNS='year,subject,body,updated_by,version';
 export const DOCUMENT_COLUMNS='id,case_id,storage_path,filename,mime_type,byte_size,ready,created_at';
+/** operationCapability: 공통 형식·설정·표현을 제공한다. 변경 시 호출 화면과 회귀 테스트의 호환성을 확인한다. 관련 변경은 #35, #67 및 docs/PERMISSIONS.md 및 호출부 테스트와 함께 확인한다. */
 export const operationCapability=(kind:OperationKind)=>kind==='onboarding'?'ONBOARDING_MANAGE' as const:'OFFBOARDING_MANAGE' as const;

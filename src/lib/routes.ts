@@ -1,3 +1,8 @@
+/**
+ * [업무 안내 · Issue #67]
+ * 권한에 따른 메뉴·화면 진입과 공통 작업 공간: 공통 형식·설정·표현을 제공한다. 변경 시 호출 화면과 회귀 테스트의 호환성을 확인한다.
+ * 관련 정책: #35, #67 및 docs/PERMISSIONS.md. 오류·예외는 호출자에게 전달하며 접근 범위를 넓혀 해결하지 않는다.
+ */
 import { can, type Capability, type Principal } from "./permissions";
 export interface AppRoute {
   path: string;
@@ -7,7 +12,9 @@ export interface AppRoute {
   icon: string;
   hideWhen?: Capability;
 }
+/** employee: 공통 형식·설정·표현을 제공한다. 변경 시 호출 화면과 회귀 테스트의 호환성을 확인한다. 관련 변경은 #35, #67 및 docs/PERMISSIONS.md 및 호출부 테스트와 함께 확인한다. */
 const employee = (path: string, title: string, group?: string, icon = "CircleX"): AppRoute => ({ path, title, group, icon, capability: "EMPLOYEE_ACCESS" });
+/** managed: 공통 형식·설정·표현을 제공한다. 변경 시 호출 화면과 회귀 테스트의 호환성을 확인한다. 관련 변경은 #35, #67 및 docs/PERMISSIONS.md 및 호출부 테스트와 함께 확인한다. */
 const managed = (path: string, title: string, capability: Capability, group: string, icon: string): AppRoute => ({ path, title, capability, group, icon });
 export const ROUTES: AppRoute[] = [
   managed("/admin/payroll", "급여·상여 기록", "PAYROLL_READ", "관리", "FolderLock"),
@@ -93,6 +100,7 @@ export const ROUTES: AppRoute[] = [
   { path: "/family-events/review", title: "대표자 경조사 접수", capability: "FAMILY_EVENT_REVIEW", icon: "Heart" },
   { path: "/family-events/review/[id]", title: "경조사 접수 상세", capability: "FAMILY_EVENT_REVIEW", icon: "Heart" },
 ];
+/** resolveRoute: 공통 형식·설정·표현을 제공한다. 변경 시 호출 화면과 회귀 테스트의 호환성을 확인한다. 관련 변경은 #35, #67 및 docs/PERMISSIONS.md 및 호출부 테스트와 함께 확인한다. */
 export function resolveRoute(path: string): AppRoute | undefined {
   const segments = path.split("/");
   return ROUTES.find(route => route.path === path) ?? ROUTES.find(route => {
@@ -100,9 +108,11 @@ export function resolveRoute(path: string): AppRoute | undefined {
     return expected.length === segments.length && expected.every((segment, i) => segment === "[id]" ? /^[a-zA-Z0-9_-]+$/.test(segments[i]) && segments[i] !== "new" : segment === segments[i]);
   });
 }
+/** navigationFor: 공통 형식·설정·표현을 제공한다. 변경 시 호출 화면과 회귀 테스트의 호환성을 확인한다. 관련 변경은 #35, #67 및 docs/PERMISSIONS.md 및 호출부 테스트와 함께 확인한다. */
 export function navigationFor(principal: Principal): AppRoute[] {
   return ROUTES.filter(route => route.group && can(principal, route.capability) && !(route.hideWhen && can(principal, route.hideWhen)));
 }
+/** safeReturnPath: 공통 형식·설정·표현을 제공한다. 변경 시 호출 화면과 회귀 테스트의 호환성을 확인한다. 관련 변경은 #35, #67 및 docs/PERMISSIONS.md 및 호출부 테스트와 함께 확인한다. */
 export function safeReturnPath(value: unknown): string {
   return typeof value === "string" && resolveRoute(value) ? value : "/";
 }

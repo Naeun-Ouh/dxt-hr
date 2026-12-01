@@ -1,3 +1,8 @@
+/**
+ * [업무 안내 · Issue #67]
+ * 권한에 따른 메뉴·화면 진입과 공통 작업 공간: 공통 형식·설정·표현을 제공한다. 변경 시 호출 화면과 회귀 테스트의 호환성을 확인한다.
+ * 관련 정책: #35, #67 및 docs/PERMISSIONS.md. 오류·예외는 호출자에게 전달하며 접근 범위를 넓혀 해결하지 않는다.
+ */
 export const ROLES = ["EMPLOYEE", "TEAM_LEADER", "DIVISION_HEAD", "EXPENSE_ADMIN", "IT_ADMIN", "ADMIN", "CEO"] as const;
 export type Role = typeof ROLES[number];
 export const ROLE_LABELS: Record<Role, string> = {
@@ -31,6 +36,7 @@ const roleCapabilities: Record<Role, readonly Capability[]> = {
   ADMIN: operational,
   CEO: [...operational, "PROJECT_MANAGE", "EMPLOYMENT_CONTRACT_PRIVATE_ACCESS", "EMPLOYMENT_CONTRACT_COMPANY_SIGN", "PRIVATE_HR_ACCESS", "RESIGNATION_REASON_ACCESS", "FAMILY_EVENT_REVIEW"],
 };
+/** capabilitiesFor: 공통 형식·설정·표현을 제공한다. 변경 시 호출 화면과 회귀 테스트의 호환성을 확인한다. 관련 변경은 #35, #67 및 docs/PERMISSIONS.md 및 호출부 테스트와 함께 확인한다. */
 export function capabilitiesFor(principal: Principal): Set<Capability> {
   const capabilities = new Set<Capability>();
   for (const role of principal.roles) {
@@ -46,11 +52,13 @@ export function capabilitiesFor(principal: Principal): Set<Capability> {
   if (capabilities.has("PRIVATE_HR_ACCESS")) capabilities.add("EMPLOYMENT_CONTRACT_PRIVATE_ACCESS");
   return capabilities;
 }
+/** can: 공통 형식·설정·표현을 제공한다. 변경 시 호출 화면과 회귀 테스트의 호환성을 확인한다. 관련 변경은 #35, #67 및 docs/PERMISSIONS.md 및 호출부 테스트와 함께 확인한다. */
 export function can(principal: Principal, capability: Capability): boolean {
   return capabilitiesFor(principal).has(capability);
 }
 
 // Only use records read from the protected membership table, never user_metadata.
+/** parseMembership: 공통 형식·설정·표현을 제공한다. 변경 시 호출 화면과 회귀 테스트의 호환성을 확인한다. 관련 변경은 #35, #67 및 docs/PERMISSIONS.md 및 호출부 테스트와 함께 확인한다. */
 export function parseMembership(id: string, value: unknown): Principal | null {
   if (!value || typeof value !== "object") return null;
   const row = value as Record<string, unknown>;

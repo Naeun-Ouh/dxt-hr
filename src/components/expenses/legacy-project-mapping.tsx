@@ -1,7 +1,13 @@
+/**
+ * [업무 안내 · Issue #67]
+ * 직원별 월 경비·증빙·지급 잠금: 허용된 업무 데이터로 화면과 입력을 구성한다. 화면에 숨기는 것만으로 접근을 허용하거나 차단하지 않는다.
+ * 관련 정책: #63, #35, #67 (공식 투입과 개인 Career 독립). 오류·예외는 호출자에게 전달하며 접근 범위를 넓혀 해결하지 않는다.
+ */
 'use client';
 import {useState,useTransition} from 'react';
 import {useRouter} from 'next/navigation';
 import {reviewLegacyProject} from '@/app/actions/legacy-project';
+/** LegacyProjectMapping: 허용된 업무 데이터로 화면과 입력을 구성한다. 화면에 숨기는 것만으로 접근을 허용하거나 차단하지 않는다. 관련 변경은 #63, #35, #67 (공식 투입과 개인 Career 독립) 및 호출부 테스트와 함께 확인한다. */
 export function LegacyProjectMapping({itemId,current,projects}:{itemId:string;current:string|null;projects:{id:string;name:string}[]}){
  const [project,setProject]=useState(current||''),[reason,setReason]=useState(''),[approved,setApproved]=useState(false),[message,setMessage]=useState(''),[pending,start]=useTransition(),router=useRouter();
  return <form style={{display:'grid',gap:8,marginBlock:12}} action={()=>start(async()=>{const result=await reviewLegacyProject(itemId,project,current,reason);setMessage(result.error||'연결·정정 이력을 저장했습니다. 원본 금액과 거래는 유지됩니다.');if(result.ok){setApproved(false);setReason('');router.refresh();}})}>

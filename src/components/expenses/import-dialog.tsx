@@ -1,9 +1,15 @@
+/**
+ * [업무 안내 · Issue #67]
+ * 직원별 월 경비·증빙·지급 잠금: 허용된 업무 데이터로 화면과 입력을 구성한다. 화면에 숨기는 것만으로 접근을 허용하거나 차단하지 않는다.
+ * 관련 정책: #26, #62, #67 (월별 증빙·지급 잠금·LEGACY 원본 보존). 오류·예외는 호출자에게 전달하며 접근 범위를 넓혀 해결하지 않는다.
+ */
 'use client';
 import {checkExpenseUpload} from '@/lib/expenses/transport';
 import {useRef,useState} from 'react';
 import {Modal} from '@/components/ui/workspace';
 import {previewExpenseGrid} from '@/app/actions/expenses';
 import type {ItemInput,Preview} from '@/lib/expenses/types';
+/** ExpenseImport: 허용된 업무 데이터로 화면과 입력을 구성한다. 화면에 숨기는 것만으로 접근을 허용하거나 차단하지 않는다. 관련 변경은 #26, #62, #67 (월별 증빙·지급 잠금·LEGACY 원본 보존) 및 호출부 테스트와 함께 확인한다. */
 export function ExpenseImport({open,month,onClose,onApply}:{open:boolean;month:string;onClose:()=>void;onApply:(rows:ItemInput[],mode:'append'|'replace')=>void}){
  const [preview,setPreview]=useState<Preview>(),[busy,setBusy]=useState(false),[error,setError]=useState(''),[mode,setMode]=useState<'append'|'replace'>('append'),[legacyDate,setLegacyDate]=useState(false);
  const request=useRef(0);

@@ -1,3 +1,8 @@
+/**
+ * [업무 안내 · Issue #67]
+ * 휴가 신청·승인·원장·근무일: 허용된 업무 데이터로 화면과 입력을 구성한다. 화면에 숨기는 것만으로 접근을 허용하거나 차단하지 않는다.
+ * 관련 정책: #4, #35, #67 (원장·출근 근거·미확정 지급 금지). 오류·예외는 호출자에게 전달하며 접근 범위를 넓혀 해결하지 않는다.
+ */
 import {PromotionGuide} from './promotion-guide';
 import {balanceExperience,annualGrantEvidence} from '@/lib/leave/experience';
 import {holidayData} from '@/lib/leave/holidays';
@@ -13,18 +18,28 @@ import {ownEmployee,today,summary,requests,requestDetail,ledger,history,calendar
 import {UNITS,BUCKETS,EVENT_LABELS,type Source,type LeaveRequest,type Summary} from '@/lib/leave/types';
 import {RequestForm,DecisionForm,ApprovalTable,SourceManager,LeaveDrawer,LeaveBadge} from './forms';
 type Person={id:string;name:string;department_id:string|null;employment_status:string};
+/** people: 허용된 업무 데이터로 화면과 입력을 구성한다. 화면에 숨기는 것만으로 접근을 허용하거나 차단하지 않는다. 관련 변경은 #4, #35, #67 (원장·출근 근거·미확정 지급 금지) 및 호출부 테스트와 함께 확인한다. */
 const people=()=>readRows<Person>('employee','id,name,department_id,employment_status');
+/** Heading: 허용된 업무 데이터로 화면과 입력을 구성한다. 화면에 숨기는 것만으로 접근을 허용하거나 차단하지 않는다. 관련 변경은 #4, #35, #67 (원장·출근 근거·미확정 지급 금지) 및 호출부 테스트와 함께 확인한다. */
 function Heading({title,description,request=false}:{title:string;description:string;request?:boolean}){return <PageHeader title={title} description={description} actions={request&&<Link className="button primary" href="/leave/request">휴가 신청</Link>}/>;}
+/** Saved: 허용된 업무 데이터로 화면과 입력을 구성한다. 화면에 숨기는 것만으로 접근을 허용하거나 차단하지 않는다. 관련 변경은 #4, #35, #67 (원장·출근 근거·미확정 지급 금지) 및 호출부 테스트와 함께 확인한다. */
 function Saved({query}:{query:SearchParams}){return query.saved==='1'?<p role="status" className="success-banner">저장했습니다.</p>:null;}
+/** yearFor: 허용된 업무 데이터로 화면과 입력을 구성한다. 화면에 숨기는 것만으로 접근을 허용하거나 차단하지 않는다. 관련 변경은 #4, #35, #67 (원장·출근 근거·미확정 지급 금지) 및 호출부 테스트와 함께 확인한다. */
 function yearFor(query:SearchParams,date:string){const value=String(query.year||date.slice(0,4));return /^[1-9]\d{3}$/.test(value)&&Number(value)>=1900?Number(value):Number(date.slice(0,4));}
+/** Year: 허용된 업무 데이터로 화면과 입력을 구성한다. 화면에 숨기는 것만으로 접근을 허용하거나 차단하지 않는다. 관련 변경은 #4, #35, #67 (원장·출근 근거·미확정 지급 금지) 및 호출부 테스트와 함께 확인한다. */
 function Year({year}:{year:number}){return <form className="birthday-year"><label htmlFor="leave-year">연도</label><input id="leave-year" type="number" name="year" min="1900" max="9999" defaultValue={year}/><button className="button">조회</button></form>;}
+/** SummaryCards: 허용된 업무 데이터로 화면과 입력을 구성한다. 화면에 숨기는 것만으로 접근을 허용하거나 차단하지 않는다. 관련 변경은 #4, #35, #67 (원장·출근 근거·미확정 지급 금지) 및 호출부 테스트와 함께 확인한다. */
 async function SummaryCards({data,sources,rows}:{data:Summary;sources:Source[];rows:LeaveRequest[]}){const view=balanceExperience(sources,rows,data.as_of);const evidence=await grantEvidence(data.employee_id,data.year),grant=annualGrantEvidence(evidence.rows,evidence.sources,data.year);return <div className="leave-summary"><SummaryStrip label="휴가 잔여 현황"><SummaryCard label="당해연차 부여·양수 정정 (확인 원장)" value={grant.hasEvidence?grant.positive+'일':'부여 원본 확인 필요'}/><SummaryCard label="당해연차 음수 정정" value={grant.hasEvidence?grant.negative+'일':'원본 확인 필요'}/><SummaryCard label="당해연차 사용 (취소 반환 반영)" value={grant.used+'일'}/><SummaryCard label="원장 잔액 (기간 미확정·만료 포함)" value={data.historical_balance+'일'}/><SummaryCard label={data.year+'년 · '+data.as_of+' 현재 사용 가능'} value={data.balance+'일'}/>{Object.entries(BUCKETS).map(([bucket,label])=><SummaryCard key={bucket} label={label} value={view.buckets[bucket as keyof typeof BUCKETS].known?view.buckets[bucket as keyof typeof BUCKETS].available+'일':'부여 확인 필요'}/>)}<SummaryCard label="사용 (취소 반환 반영)" value={data.used+'일'}/><SummaryCard label="승인 대기 · 생일 별도" value={view.pending+'일'}/><SummaryCard label="대기 고려 예상" value={view.estimated+'일'}/><SummaryCard label="60일 내 사용기간 종료" value={view.expiring+'일'}/><SummaryCard label="사용기간 미확정 잔액" value={view.unknown+'일'}/></SummaryStrip><p className="muted">부여·양수 정정은 확인 원장의 양수 기록 합계이며 법정 총발생량이 아닙니다. 음수 정정에는 이월 이동·정정이 포함될 수 있습니다.{grant.legacyUnverified&&' 기존 이관 재원은 원본 부여 내역 확인이 필요합니다.'} 대기 고려 예상은 현재 사용 가능 잔액에서 대기 일수를 뺀 참고값입니다. 재원 예약이나 승인 보장이 아니며 신청일·승인 순서에 따라 달라집니다. 생일 대기 {view.birthdayPending}일은 별도입니다.{view.shortfall>0&&` 대기 포함 부족 예상 ${view.shortfall}일.`} 부여 기록이 없는 유형은 0일로 확정하지 않습니다.</p></div>;}
 
 
+/** SourceView: 허용된 업무 데이터로 화면과 입력을 구성한다. 화면에 숨기는 것만으로 접근을 허용하거나 차단하지 않는다. 관련 변경은 #4, #35, #67 (원장·출근 근거·미확정 지급 금지) 및 호출부 테스트와 함께 확인한다. */
 async function SourceView({id,year}:{id:string;year:number}){const sources=await leaveRpc<Source[]>('leave_sources',{p_employee:id,p_year:year});return <section className="surface table-scroll"><h2>휴가 부여 내역</h2><p className="muted">사용기간 종료 예정 재원은 사용계획을 확인해 주세요. 이 화면은 법정 사용촉진 완료나 권리 소멸, 임금 정산을 판단하지 않습니다.</p><table className="asset-table"><thead><tr><th>구분</th><th>부여 연도</th><th>원장 잔액</th><th>오늘 사용 가능</th><th>사용 기간</th><th>근거</th></tr></thead><tbody>{sources.map(s=><tr key={s.id}><td>{BUCKETS[s.bucket]}</td><td>{s.year}</td><td>{s.balance}일</td><td>{s.validity_confirmed?s.usable_balance+'일':'확인 필요'}</td><td>{s.validity_confirmed?`${s.valid_from} – ${s.valid_until}`:'사용기간 확인 필요'}</td><td>{s.note}</td></tr>)}</tbody></table>{!sources.length&&<p className="empty-state">확인된 부여 내역이 없습니다.</p>}</section>;}
 
+/** RequestTable: 허용된 업무 데이터로 화면과 입력을 구성한다. 화면에 숨기는 것만으로 접근을 허용하거나 차단하지 않는다. 관련 변경은 #4, #35, #67 (원장·출근 근거·미확정 지급 금지) 및 호출부 테스트와 함께 확인한다. */
 function RequestTable({rows,names}:{rows:LeaveRequest[];names?:Record<string,string>}){return <div className="surface table-scroll"><table className="asset-table"><thead><tr>{names&&<th>직원</th>}<th>휴가 유형</th><th>시작일</th><th>종료일</th><th>사용 일수</th><th>상태</th><th>신청일</th><th>상세</th></tr></thead><tbody>{rows.toSorted((a,b)=>b.start_date.localeCompare(a.start_date)).map(r=><tr key={r.id}>{names&&<td>{names[r.employee_id]}</td>}<td>{r.kind==='BIRTHDAY'?'생일 · ':''}{UNITS[r.unit]}</td><td>{r.start_date}</td><td>{r.end_date}</td><td>{r.days}일</td><td><LeaveBadge status={r.status}/></td><td>{r.created_at.slice(0,10)}</td><td><Link href={'/leave/requests/'+r.id}>상세 보기</Link></td></tr>)}</tbody></table>{!rows.length&&<p className="empty-state">휴가 신청 내역이 없습니다.</p>}</div>;}
+/** LedgerView: 허용된 업무 데이터로 화면과 입력을 구성한다. 화면에 숨기는 것만으로 접근을 허용하거나 차단하지 않는다. 관련 변경은 #4, #35, #67 (원장·출근 근거·미확정 지급 금지) 및 호출부 테스트와 함께 확인한다. */
 async function LedgerView({id,year}:{id:string;year:number}){const rows=await ledger(id,year);return <section className="surface leave-ledger"><h2>휴가 원장 · 변경 이력</h2><div className="table-scroll"><table className="asset-table"><thead><tr><th>처리일</th><th>구분</th><th>차감 재원</th><th>증감 일수</th><th>사유</th></tr></thead><tbody>{rows.map(r=><tr key={r.id}><td>{r.occurred_at.slice(0,10)}</td><td>{EVENT_LABELS[r.event_type]}</td><td>{BUCKETS[r.bucket as keyof typeof BUCKETS]} · {r.year}</td><td>{Number(r.amount_delta)>0?'+':''}{r.amount_delta}일</td><td>{r.note||'휴가 신청 처리'} {r.request_id&&<Link href={'/leave/requests/'+r.request_id}>신청 보기</Link>}</td></tr>)}</tbody></table></div>{!rows.length&&<p className="empty-state">원장 기록이 없습니다. 관리자에게 연차 부여 내역을 확인해 주세요.</p>}</section>;}
+/** Detail: 허용된 업무 데이터로 화면과 입력을 구성한다. 화면에 숨기는 것만으로 접근을 허용하거나 차단하지 않는다. 관련 변경은 #4, #35, #67 (원장·출근 근거·미확정 지급 금지) 및 호출부 테스트와 함께 확인한다. */
 async function Detail({record,principal}:{record:LeaveRequest;principal:Principal}){
  const project=record.birthday_project_id?(await readRows<{name:string}>('project','name',{id:record.birthday_project_id}))[0]:null;
  const events=await history(record.id),review=can(principal,'TEAM_LEAVE_APPROVE')&&await leaveRpc<boolean>('leave_reviewer',{p_employee:record.employee_id});
@@ -34,6 +49,7 @@ async function Detail({record,principal}:{record:LeaveRequest;principal:Principa
  {record.status==='REJECTED'&&<p className="asset-notice">거절된 신청은 변경할 수 없습니다. 필요한 경우 새로 신청해 주세요.</p>}
  <h3>처리 이력</h3><ol className="asset-history">{events.map(e=><li key={e.id}>{EVENT_LABELS[e.action]} · {e.occurred_at.slice(0,10)}{e.note&&<p className="prose-body">{e.note}</p>}</li>)}</ol></div>;
 }
+/** LeaveScreen: 허용된 업무 데이터로 화면과 입력을 구성한다. 화면에 숨기는 것만으로 접근을 허용하거나 차단하지 않는다. 관련 변경은 #4, #35, #67 (원장·출근 근거·미확정 지급 금지) 및 호출부 테스트와 함께 확인한다. */
 export async function LeaveScreen({mode,id,query,principal}:{mode:'overview'|'request'|'requests'|'approvals'|'calendar'|'admin';id?:string;query:SearchParams;principal:Principal}){
  const date=await today(),year=yearFor(query,date);
  if(mode==='calendar'){

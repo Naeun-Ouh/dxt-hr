@@ -1,3 +1,8 @@
+/**
+ * [업무 안내 · Issue #67]
+ * 직원별 월 경비·증빙·지급 잠금: 허용된 업무 데이터로 화면과 입력을 구성한다. 화면에 숨기는 것만으로 접근을 허용하거나 차단하지 않는다.
+ * 관련 정책: #26, #62, #67 (월별 증빙·지급 잠금·LEGACY 원본 보존). 오류·예외는 호출자에게 전달하며 접근 범위를 넓혀 해결하지 않는다.
+ */
 import { LegacyProjectMapping } from './legacy-project-mapping';
 import Link from 'next/link';
 import styles from './legacy-review.module.css';
@@ -5,6 +10,7 @@ import { StatusTag } from '@/components/ui/primitives';
 import { PURPOSES, type Claim, type Item } from '@/lib/expenses/types';
 
 const vehicleLabels:Record<string,string>={origin:'출발지',destination:'도착지',project:'프로젝트',project_or_trip_name:'프로젝트 / 출장',one_way_amount:'편도 금액',trip_count:'횟수',original_amount:'원본 금액',calculated_total:'재산출 금액',recalculated:'재산출 금액',source_file:'원본 파일',source_sheet:'원본 시트',source_row:'원본 행',kind:'구분',oneWayAmount:'편도 금액',tripCount:'횟수',originalAmount:'원본 금액',recalculatedAmount:'재산출 금액',sourceFile:'원본 파일',sourceSheet:'원본 시트',sourceRow:'원본 행',reviewReasons:'검토 사유',projectName:'프로젝트',employeeName:'원본 직원',month:'귀속월',period:'원본 기간'};
+/** LegacyExpenseReview: 허용된 업무 데이터로 화면과 입력을 구성한다. 화면에 숨기는 것만으로 접근을 허용하거나 차단하지 않는다. 관련 변경은 #26, #62, #67 (월별 증빙·지급 잠금·LEGACY 원본 보존) 및 호출부 테스트와 함께 확인한다. */
 export function LegacyExpenseReview({claim,items,admin=false,history=[],mapping}:{claim:Claim;items:Item[];admin?:boolean;history?:{usage_month:string;status:string}[];mapping?:{projects:{id:string;name:string}[];events:{item_id:string;project_id:string;previous_project_id:string|null;recorded_at:string;reason:string}[]}}){
  const month=claim.usage_month.slice(0,7),base=admin?'/admin/expenses':'/expenses';
  return <>

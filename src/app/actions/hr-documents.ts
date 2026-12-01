@@ -1,3 +1,8 @@
+/**
+ * [업무 안내 · Issue #67]
+ * 직원별 비공개 인사서류: 화면의 업무 요청을 받아 검증 후 저장하고 결과 또는 복구 안내를 반환한다.
+ * 관련 정책: #35, #67 및 docs/PERMISSIONS.md. 오류·예외는 호출자에게 전달하며 접근 범위를 넓혀 해결하지 않는다.
+ */
 'use server';
 import {revalidatePath} from 'next/cache';
 import {requireCapability} from '@/lib/auth/access';
@@ -8,7 +13,9 @@ import {validateDocument} from '@/lib/hr-documents/validation';
 import {uploadHrObject} from '@/lib/hr-documents/storage';
 import {operationsService} from '@/lib/operations/service';
 export interface DocumentState {error?:string;success?:string}
+/** refresh: 화면의 업무 요청을 받아 검증 후 저장하고 결과 또는 복구 안내를 반환한다. 관련 변경은 #35, #67 및 docs/PERMISSIONS.md 및 호출부 테스트와 함께 확인한다. */
 function refresh(id:string){revalidatePath(`/admin/employees/${id}`);revalidatePath(`/people/${id}`);}
+/** uploadHrDocument: 화면의 업무 요청을 받아 검증 후 저장하고 결과 또는 복구 안내를 반환한다. 관련 변경은 #35, #67 및 docs/PERMISSIONS.md 및 호출부 테스트와 함께 확인한다. */
 export async function uploadHrDocument(_state:DocumentState,form:FormData):Promise<DocumentState>{
  await requireCapability('PRIVATE_HR_ACCESS');
  const employee=String(form.get('employee_id')||''),type=String(form.get('document_type')||'');
@@ -28,6 +35,7 @@ export async function uploadHrDocument(_state:DocumentState,form:FormData):Promi
  }catch{return {error:'파일 저장을 완료하지 못했습니다. 다시 시도해 주세요.'};}
  refresh(employee);return {success:'인사서류가 등록되었습니다. 이전 버전은 보존됩니다.'};
 }
+/** archiveHrDocument: 화면의 업무 요청을 받아 검증 후 저장하고 결과 또는 복구 안내를 반환한다. 관련 변경은 #35, #67 및 docs/PERMISSIONS.md 및 호출부 테스트와 함께 확인한다. */
 export async function archiveHrDocument(_state:DocumentState,form:FormData):Promise<DocumentState>{
  await requireCapability('PRIVATE_HR_ACCESS');const id=String(form.get('document_id')||'');
  if(!isUuid(id))return {error:'서류를 확인해 주세요.'};

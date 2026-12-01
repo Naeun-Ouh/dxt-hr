@@ -1,3 +1,8 @@
+/**
+ * [업무 안내 · Issue #67]
+ * 애플리케이션 실행과 통합 검증: 가상 입력의 정상 결과와 권한·오류 결과를 비교한다. 운영 원본이나 실제 지급을 사용하지 않는다.
+ * 관련 정책: #63, #35, #67 (공식 투입과 개인 Career 독립). 오류·예외는 호출자에게 전달하며 접근 범위를 넓혀 해결하지 않는다.
+ */
 import { readFileSync } from 'node:fs';
 import { domainDatabase, departmentId, personId } from './domain-fixture';
 import { idFor } from './e2e/fixtures';
@@ -12,6 +17,7 @@ export const careerId='50000000-0000-4000-8000-000000000001';
 export const projectValues={customer_name:'SK hynix',name:'LIMS 고도화',start_date:'2026-01-01',current_end_date:'2026-12-31',pm_employee_id:personId,work_location:'이천 / 원격',status:'ACTIVE'};
 export const assignmentValues={project_id:projectId,employee_id:personId,start_date:'2026-01-01',end_date:'2026-06-30',role:'Business Analyst',status:'ACTIVE'};
 export const careerValues={assignment_id:assignmentId,job_function:'IT Consultant',role:'Business Analyst',responsibilities:'실험 데이터 구조 설계와 사용자 요구사항 분석',skills:['LIMS','Data Governance']};
+/** projectDatabase: 가상 입력의 정상 결과와 권한·오류 결과를 비교한다. 운영 원본이나 실제 지급을 사용하지 않는다. 관련 변경은 #63, #35, #67 (공식 투입과 개인 Career 독립) 및 호출부 테스트와 함께 확인한다. */
 export async function projectDatabase() {
  const db=await domainDatabase();
  await db.exec(readFileSync('supabase/migrations/202609300004_projects.sql','utf8'));

@@ -1,3 +1,8 @@
+/**
+ * [업무 안내 · Issue #67]
+ * 애플리케이션 실행과 통합 검증: 가상 입력의 정상 결과와 권한·오류 결과를 비교한다. 운영 원본이나 실제 지급을 사용하지 않는다.
+ * 관련 정책: #35, #67 및 docs/PERMISSIONS.md. 오류·예외는 호출자에게 전달하며 접근 범위를 넓혀 해결하지 않는다.
+ */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import sharp from 'sharp';
@@ -9,6 +14,7 @@ import {normalizeSeal} from '../src/lib/contracts/seal-image';
 import {contractPdf} from '../src/lib/contracts/pdf';
 import type {Contract,Signature} from '../src/lib/contracts/types';
 const a='a1000000-0000-4000-8000-000000000001',b='a1000000-0000-4000-8000-000000000002';
+/** reserve: 가상 입력의 정상 결과와 권한·오류 결과를 비교한다. 운영 원본이나 실제 지급을 사용하지 않는다. 관련 변경은 #35, #67 및 docs/PERMISSIONS.md 및 호출부 테스트와 함께 확인한다. */
 async function reserve(db:Awaited<ReturnType<typeof contractsDatabase>>,id:string,role='admin'){
  await asUser(db,role,tx=>tx.query('select reserve_company_seal($1,$2,$3,$4)',[id,'TEST Company','TEST Representative','a'.repeat(64)]));
  await db.query("insert into storage.objects(bucket_id,name) values('company-seals',$1)",[id+'/seal.png']);

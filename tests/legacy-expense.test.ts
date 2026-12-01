@@ -1,8 +1,14 @@
+/**
+ * [업무 안내 · Issue #67]
+ * 애플리케이션 실행과 통합 검증: 가상 입력의 정상 결과와 권한·오류 결과를 비교한다. 운영 원본이나 실제 지급을 사용하지 않는다.
+ * 관련 정책: #26, #62, #67 (월별 증빙·지급 잠금·LEGACY 원본 보존). 오류·예외는 호출자에게 전달하며 접근 범위를 넓혀 해결하지 않는다.
+ */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {legacyExpenseDatabase,legacyBatch,legacyRecord} from './legacy-expense-fixture';
 import {asUser} from './domain-fixture';
 import {claimId} from './expense-fixture';
+/** apply: 가상 입력의 정상 결과와 권한·오류 결과를 비교한다. 운영 원본이나 실제 지급을 사용하지 않는다. 관련 변경은 #26, #62, #67 (월별 증빙·지급 잠금·LEGACY 원본 보존) 및 호출부 테스트와 함께 확인한다. */
 const apply=(db:Awaited<ReturnType<typeof legacyExpenseDatabase>>,records:unknown[]=[legacyRecord])=>db.query('select apply_expense_migration($1,$2,$3,$4,$5) result',[legacyBatch,'c'.repeat(64),'d'.repeat(64),'TEST approved disposable import',JSON.stringify(records)]);
 test('legacy apply/replay preserves exact monthly date, unverified status, no payment or receipts; scoped read and rollback',async()=>{
  const db=await legacyExpenseDatabase();try{
@@ -48,6 +54,7 @@ test('legacy validation is atomic, conflicts never overwrite; fractional and inv
 });
 
 const batch2='11111111-1111-4111-8111-111111114602',batch3='11111111-1111-4111-8111-111111114603';
+/** runBatch: 가상 입력의 정상 결과와 권한·오류 결과를 비교한다. 운영 원본이나 실제 지급을 사용하지 않는다. 관련 변경은 #26, #62, #67 (월별 증빙·지급 잠금·LEGACY 원본 보존) 및 호출부 테스트와 함께 확인한다. */
 const runBatch=(db:Awaited<ReturnType<typeof legacyExpenseDatabase>>,id:string,records:unknown[])=>db.query('select apply_expense_migration($1,$2,$3,$4,$5) result',[id,'c'.repeat(64),'d'.repeat(64),'TEST approved subset',JSON.stringify(records)]);
 test('partial batches share a legacy month; dedup is global; rollback removes only owned rows; new approved reimport',async()=>{
  const db=await legacyExpenseDatabase();try{

@@ -1,15 +1,24 @@
+/**
+ * [업무 안내 · Issue #67]
+ * 휴가 신청·승인·원장·근무일: 허용된 업무 데이터로 화면과 입력을 구성한다. 화면에 숨기는 것만으로 접근을 허용하거나 차단하지 않는다.
+ * 관련 정책: #4, #35, #67 (원장·출근 근거·미확정 지급 금지). 오류·예외는 호출자에게 전달하며 접근 범위를 넓혀 해결하지 않는다.
+ */
 'use client';
 import {useState,useTransition} from 'react';
 import {useRouter} from 'next/navigation';
 import {previewBenefit,applyBenefit,reverseBenefit,cancelApprovedWork} from '@/lib/leave-benefits/actions';
 import type {BenefitCandidate,BenefitHistory,BenefitResult,ApprovedWork} from '@/lib/leave-benefits/types';
+/** Feedback: 허용된 업무 데이터로 화면과 입력을 구성한다. 화면에 숨기는 것만으로 접근을 허용하거나 차단하지 않는다. 관련 변경은 #4, #35, #67 (원장·출근 근거·미확정 지급 금지) 및 호출부 테스트와 함께 확인한다. */
 function Feedback({result}:{result:BenefitResult}){return <>{result.error&&<p role="alert" className="form-error">{result.error}</p>}{result.success&&<p role="status" className="success-banner">{result.success}</p>}</>;}
+/** Reversal: 허용된 업무 데이터로 화면과 입력을 구성한다. 화면에 숨기는 것만으로 접근을 허용하거나 차단하지 않는다. 관련 변경은 #4, #35, #67 (원장·출근 근거·미확정 지급 금지) 및 호출부 테스트와 함께 확인한다. */
 function Reversal({row}:{row:BenefitHistory}){
  const [reason,setReason]=useState(''),[result,setResult]=useState<BenefitResult>({}),[pending,startTransition]=useTransition(),router=useRouter();
  if(row.reversed)return <span className="muted">정정 완료 · 원본 보존</span>;
  return <details><summary>반영 정정</summary><p className="muted">미사용 재원만 정정합니다. 사용·재이월 여부를 서버에서 다시 확인하며 원본 이력은 남습니다.</p><form onSubmit={event=>{event.preventDefault();if(row.version===null)return;startTransition(async()=>{try{const response=await reverseBenefit(row.id,row.version!,reason);setResult(response);if(response.success)router.refresh();}catch{setResult({error:'처리하지 못했습니다. 권한과 연결 상태를 확인해 주세요.'});}});}}><label className="field">정정 근거<textarea required minLength={5} maxLength={1000} value={reason} onChange={e=>setReason(e.target.value)} disabled={pending}/></label><Feedback result={result}/><button className="button" disabled={pending||row.version===null||reason.trim().length<5}>미사용 반영 정정</button></form></details>;
 }
+/** WorkCancellation: 허용된 업무 데이터로 화면과 입력을 구성한다. 화면에 숨기는 것만으로 접근을 허용하거나 차단하지 않는다. 관련 변경은 #4, #35, #67 (원장·출근 근거·미확정 지급 금지) 및 호출부 테스트와 함께 확인한다. */
 function WorkCancellation({row}:{row:ApprovedWork}){const [reason,setReason]=useState(''),[result,setResult]=useState<BenefitResult>({}),[pending,startTransition]=useTransition(),router=useRouter();return <details><summary>승인 취소</summary><p>타인의 승인만 취소할 수 있습니다. 연결된 대휴가 미사용이면 함께 정정하고, 이미 사용한 경우에는 차단됩니다. 정정 근무는 새로 등록해 주세요.</p><form onSubmit={e=>{e.preventDefault();startTransition(async()=>{try{const response=await cancelApprovedWork(row.id,row.version,row.accountVersion,reason);setResult(response);if(response.success)router.refresh();}catch{setResult({error:'처리하지 못했습니다. 권한과 연결 상태를 확인해 주세요.'});}});}}><label className="field">승인 취소 근거<textarea value={reason} disabled={pending} required minLength={5} maxLength={1000} onChange={e=>setReason(e.target.value)}/></label><Feedback result={result}/><button className="button danger" disabled={pending||reason.trim().length<5}>근무 승인 취소 확인</button></form></details>;}
+/** BenefitWorkspace: 허용된 업무 데이터로 화면과 입력을 구성한다. 화면에 숨기는 것만으로 접근을 허용하거나 차단하지 않는다. 관련 변경은 #4, #35, #67 (원장·출근 근거·미확정 지급 금지) 및 호출부 테스트와 함께 확인한다. */
 export function BenefitWorkspace({candidates,history,approvedWork}:{candidates:BenefitCandidate[];history:BenefitHistory[];approvedWork:ApprovedWork[]}){
  const [selected,setSelected]=useState(''),[result,setResult]=useState<BenefitResult>({}),[preview,setPreview]=useState<BenefitResult>({}),[reason,setReason]=useState(''),[reconciled,setReconciled]=useState(false),[policy,setPolicy]=useState(false),[pending,startTransition]=useTransition(),router=useRouter();
  const candidate=candidates.find(c=>c.key===selected),plan=preview.plan;

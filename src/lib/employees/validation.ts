@@ -1,18 +1,28 @@
+/**
+ * [업무 안내 · Issue #67]
+ * 직원 기본정보와 별도 보호되는 인사정보: 입력 자료를 업무 규칙으로 계산·검증한다. 원본이 없으면 임의의 정상값을 만들지 않는다.
+ * 관련 정책: #35, #67 및 docs/PERMISSIONS.md. 오류·예외는 호출자에게 전달하며 접근 범위를 넓혀 해결하지 않는다.
+ */
 import { ROLES, type Role } from "../permissions";
 import { PRIVATE_FIELDS, type EmployeeInput, type PrivateValues } from "./types";
 export class ValidationError extends Error {
   constructor(public fields: Record<string, string>) { super("입력 내용을 확인해 주세요."); }
 }
+/** isUuid: 입력 자료를 업무 규칙으로 계산·검증한다. 원본이 없으면 임의의 정상값을 만들지 않는다. 관련 변경은 #35, #67 및 docs/PERMISSIONS.md 및 호출부 테스트와 함께 확인한다. */
 export const isUuid = (value: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value);
+/** validDate: 입력 자료를 업무 규칙으로 계산·검증한다. 원본이 없으면 임의의 정상값을 만들지 않는다. 관련 변경은 #35, #67 및 docs/PERMISSIONS.md 및 호출부 테스트와 함께 확인한다. */
 export function validDate(value: string): boolean {
   return /^\d{4}-\d{2}-\d{2}$/.test(value) && Number(value.slice(0, 4)) >= 1900 && !Number.isNaN(Date.parse(value)) && new Date(value).toISOString().slice(0, 10) === value;
 }
+/** text: 입력 자료를 업무 규칙으로 계산·검증한다. 원본이 없으면 임의의 정상값을 만들지 않는다. 관련 변경은 #35, #67 및 docs/PERMISSIONS.md 및 호출부 테스트와 함께 확인한다. */
 function text(form: FormData, key: string): string { const value = form.get(key); return typeof value === "string" ? value.trim() : ""; }
+/** versionFrom: 입력 자료를 업무 규칙으로 계산·검증한다. 원본이 없으면 임의의 정상값을 만들지 않는다. 관련 변경은 #35, #67 및 docs/PERMISSIONS.md 및 호출부 테스트와 함께 확인한다. */
 export function versionFrom(form: FormData): number {
   const value = text(form, "version");
   if (!/^\d{1,9}$/.test(value)) throw new ValidationError({ version: "화면을 새로고침한 후 다시 시도해 주세요." });
   return Number(value);
 }
+/** employeeInput: 입력 자료를 업무 규칙으로 계산·검증한다. 원본이 없으면 임의의 정상값을 만들지 않는다. 관련 변경은 #35, #67 및 docs/PERMISSIONS.md 및 호출부 테스트와 함께 확인한다. */
 export function employeeInput(form: FormData): EmployeeInput {
   const fields: Record<string, string> = {};
   const submittedRoles = form.getAll("roles");
@@ -33,11 +43,13 @@ export function employeeInput(form: FormData): EmployeeInput {
   if (Object.keys(fields).length) throw new ValidationError(fields);
   return { roles, name, english_name: english_name || null, company_email, phone: phone || null, title, work_location: work_location || null, department_id: department_id || null, hire_date, employment_status: employment_status as "ACTIVE" | "INACTIVE" };
 }
+/** birthInput: 입력 자료를 업무 규칙으로 계산·검증한다. 원본이 없으면 임의의 정상값을 만들지 않는다. 관련 변경은 #35, #67 및 docs/PERMISSIONS.md 및 호출부 테스트와 함께 확인한다. */
 export function birthInput(form: FormData): string {
   const birth = text(form, "birth_date");
   if (birth && (!validDate(birth) || birth > new Date().toISOString().slice(0, 10))) throw new ValidationError({ birth_date: "유효한 생년월일을 입력해 주세요." });
   return birth;
 }
+/** privateInput: 입력 자료를 업무 규칙으로 계산·검증한다. 원본이 없으면 임의의 정상값을 만들지 않는다. 관련 변경은 #35, #67 및 docs/PERMISSIONS.md 및 호출부 테스트와 함께 확인한다. */
 export function privateInput(form: FormData, existing: PrivateValues): PrivateValues {
   const values = { ...existing };
   const errors: Record<string, string> = {};
@@ -52,6 +64,7 @@ export function privateInput(form: FormData, existing: PrivateValues): PrivateVa
   if (Object.keys(errors).length) throw new ValidationError(errors);
   return values;
 }
+/** organizationInput: 입력 자료를 업무 규칙으로 계산·검증한다. 원본이 없으면 임의의 정상값을 만들지 않는다. 관련 변경은 #35, #67 및 docs/PERMISSIONS.md 및 호출부 테스트와 함께 확인한다. */
 export function organizationInput(form: FormData) {
   const name = text(form, "name"), parent_id = text(form, "parent_id"), type = text(form, "type");
   const errors: Record<string, string> = {};

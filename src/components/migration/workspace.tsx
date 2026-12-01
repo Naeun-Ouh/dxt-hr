@@ -1,3 +1,8 @@
+/**
+ * [업무 안내 · Issue #67]
+ * 원본 보존과 데이터 이관 후보 검토: 허용된 업무 데이터로 화면과 입력을 구성한다. 화면에 숨기는 것만으로 접근을 허용하거나 차단하지 않는다.
+ * 관련 정책: #35, #67 및 docs/PERMISSIONS.md. 오류·예외는 호출자에게 전달하며 접근 범위를 넓혀 해결하지 않는다.
+ */
 'use client';
 import { useRef, useState } from 'react';
 import styles from './workspace.module.css';
@@ -5,6 +10,7 @@ import { Alert, Button, DataTable, FormField, PageHeader, SectionCard, StatusTag
 import type { Mapping } from '@/lib/migration/dry-run';
 import type { ReviewReport } from '@/lib/migration/review';
 const initial:Mapping={version:'review-1',reviewedSourceSha256:'',asOf:new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Seoul'}),employees:{},expected:{records:0,assets:0,expenseAmount:0,historyPeriods:0},exclusions:[]};
+/** MigrationReview: 허용된 업무 데이터로 화면과 입력을 구성한다. 화면에 숨기는 것만으로 접근을 허용하거나 차단하지 않는다. 관련 변경은 #35, #67 및 docs/PERMISSIONS.md 및 호출부 테스트와 함께 확인한다. */
 export function MigrationReview({people}:{people:{id:string;name:string;company_email:string}[]}){
  const [source,setSource]=useState<File|null>(null),[hash,setHash]=useState(''),[text,setText]=useState(JSON.stringify(initial,null,2)),[report,setReport]=useState<ReviewReport|null>(null),[reviewed,setReviewed]=useState(false),[busy,setBusy]=useState(false),[error,setError]=useState(''),[legacyKey,setLegacyKey]=useState(''),[employee,setEmployee]=useState('');
  const [rowSearch,setRowSearch]=useState(''),[rowPage,setRowPage]=useState(0);

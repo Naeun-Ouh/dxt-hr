@@ -1,3 +1,8 @@
+/**
+ * [업무 안내 · Issue #67]
+ * 애플리케이션 실행과 통합 검증: 가상 입력의 정상 결과와 권한·오류 결과를 비교한다. 운영 원본이나 실제 지급을 사용하지 않는다.
+ * 관련 정책: #35, #67 및 docs/PERMISSIONS.md. 오류·예외는 호출자에게 전달하며 접근 범위를 넓혀 해결하지 않는다.
+ */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -7,7 +12,9 @@ import {asUser,personId} from './domain-fixture';
 import {projectId,secondProjectId} from './project-fixture';
 import {validateCommercial} from '../src/lib/projects/commercial';
 import {commercialWorkbook,previewCommercialWorkbook} from '../src/lib/projects/commercial-excel';
+/** fixture: 가상 입력의 정상 결과와 권한·오류 결과를 비교한다. 운영 원본이나 실제 지급을 사용하지 않는다. 관련 변경은 #35, #67 및 docs/PERMISSIONS.md 및 호출부 테스트와 함께 확인한다. */
 async function fixture(){const db=await legacyExpenseDatabase();for(const name of ['20261130023630_project_career_access.sql','20261130023712_independent_career_profiles.sql','20261130023814_project_commercial_workspace.sql','20261130031901_project_document_verified_finalize.sql','202612010001_master_review_crud.sql'])await db.exec(readFileSync('supabase/migrations/'+name,'utf8'));return db;}
+/** contract: 가상 입력의 정상 결과와 권한·오류 결과를 비교한다. 운영 원본이나 실제 지급을 사용하지 않는다. 관련 변경은 #35, #67 및 docs/PERMISSIONS.md 및 호출부 테스트와 함께 확인한다. */
 const contract=()=>({id:randomUUID(),version:0,title:'Synthetic agreement',contract_date:null,amount:null,currency:null,vat:'UNKNOWN' as const,verification:'UNKNOWN' as const,reference:null,start_date:'2026-01-01',end_date:'2026-12-31'});
 test('contract periods preserve unknown money, old payload compatibility, revision evidence and CEO-only writes',async()=>{
  const db=await fixture();try{

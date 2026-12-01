@@ -1,3 +1,9 @@
+-- [업무 안내 · Issue #67]
+-- 애플리케이션 실행과 통합 검증: 명시적으로 실행한 점검·변환 작업을 담당한다. 운영 적용은 별도 승인 범위다.
+-- 관련 정책: #35, #67 및 docs/PERMISSIONS.md. 오류·예외는 호출자에게 전달하며 접근 범위를 넓혀 해결하지 않는다.
+-- Read-only metadata inventory. No employee rows, object paths, keys or Auth tokens.
+-- Run on the explicitly selected staging project; compare with the reviewed app SHA.
+-- This is not user-session RLS acceptance, migration authorization or a release PASS.
 begin read only;
 select jsonb_build_object(
   'migrations', (select jsonb_agg(jsonb_build_object('version',version,'name',name) order by version)

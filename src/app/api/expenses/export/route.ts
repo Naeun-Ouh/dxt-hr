@@ -1,7 +1,13 @@
+/**
+ * [업무 안내 · Issue #67]
+ * 직원별 월 경비·증빙·지급 잠금: HTTP 입력을 받아 서버에서 권한과 대상 범위를 검사하고 허용된 응답만 돌려준다.
+ * 관련 정책: #26, #62, #67 (월별 증빙·지급 잠금·LEGACY 원본 보존). 오류·예외는 호출자에게 전달하며 접근 범위를 넓혀 해결하지 않는다.
+ */
 import { expenseData, expenseDetail, expenseOptions } from '@/lib/expenses/data';
 import { exportWorkbook } from '@/lib/expenses/workbook';
 import { itemProblems, localDate, claimProblems } from '@/lib/expenses/validation';
 import { PURPOSES, STATUS } from '@/lib/expenses/types';
+/** GET: HTTP 입력을 받아 서버에서 권한과 대상 범위를 검사하고 허용된 응답만 돌려준다. 관련 변경은 #26, #62, #67 (월별 증빙·지급 잠금·LEGACY 원본 보존) 및 호출부 테스트와 함께 확인한다. */
 export async function GET(request:Request) {
  const query=new URL(request.url).searchParams;
  const selected=query.get('claim')?await expenseDetail(query.get('claim')!,query.get('admin')==='1'):null;

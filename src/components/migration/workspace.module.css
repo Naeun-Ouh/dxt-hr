@@ -1,3 +1,6 @@
+/* [업무 안내 · Issue #67]
+원본 보존과 데이터 이관 후보 검토: 허용된 업무 데이터로 화면과 입력을 구성한다. 화면에 숨기는 것만으로 접근을 허용하거나 차단하지 않는다.
+관련 정책: #35, #67 및 docs/PERMISSIONS.md. 오류·예외는 호출자에게 전달하며 접근 범위를 넓혀 해결하지 않는다. */
 /* Mixed form/table surfaces retain spacing despite the shared edge-to-edge table rule. */
 .card.card.card.card { padding: var(--space-4, 16px); display: grid; gap: 12px; }
 .fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }

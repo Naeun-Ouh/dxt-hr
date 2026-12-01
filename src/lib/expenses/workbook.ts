@@ -1,3 +1,8 @@
+/**
+ * [업무 안내 · Issue #67]
+ * 직원별 월 경비·증빙·지급 잠금: 공통 형식·설정·표현을 제공한다. 변경 시 호출 화면과 회귀 테스트의 호환성을 확인한다.
+ * 관련 정책: #26, #62, #67 (월별 증빙·지급 잠금·LEGACY 원본 보존). 오류·예외는 호출자에게 전달하며 접근 범위를 넓혀 해결하지 않는다.
+ */
 import { cardLabel } from './cards';
 import type { PaymentCard } from './types';
 import { inflateRawSync } from 'node:zlib';
@@ -5,8 +10,10 @@ import ExcelJS from 'exceljs';
 import { randomUUID } from 'node:crypto';
 import { ACCOUNTS, PURPOSES, type ItemInput, type Preview, type Purpose } from './types';
 import { itemProblems } from './validation';
+/** clean: 공통 형식·설정·표현을 제공한다. 변경 시 호출 화면과 회귀 테스트의 호환성을 확인한다. 관련 변경은 #26, #62, #67 (월별 증빙·지급 잠금·LEGACY 원본 보존) 및 호출부 테스트와 함께 확인한다. */
 const clean=(v:unknown)=>String(v??'').replace(/\s/g,'');
 // Inspect ZIP central-directory sizes before decompression. No macros, embedded packages or external links.
+/** checkArchive: 공통 형식·설정·표현을 제공한다. 변경 시 호출 화면과 회귀 테스트의 호환성을 확인한다. 관련 변경은 #26, #62, #67 (월별 증빙·지급 잠금·LEGACY 원본 보존) 및 호출부 테스트와 함께 확인한다. */
 function checkArchive(bytes:Buffer) {
  if(bytes.length<22||bytes.length>5*1024*1024||bytes.readUInt32LE(0)!==0x04034b50) throw new Error('5MB 이하의 xlsx 파일을 선택해 주세요.');
  let total=0,count=0;
@@ -25,6 +32,7 @@ function checkArchive(bytes:Buffer) {
  }
  if(!count) throw new Error('Excel 파일 구조를 확인해 주세요.');
 }
+/** scalar: 공통 형식·설정·표현을 제공한다. 변경 시 호출 화면과 회귀 테스트의 호환성을 확인한다. 관련 변경은 #26, #62, #67 (월별 증빙·지급 잠금·LEGACY 원본 보존) 및 호출부 테스트와 함께 확인한다. */
 function scalar(cell:ExcelJS.Cell):string|number|Date {
  const v=cell.value;
  if(v==null)return '';
@@ -32,6 +40,7 @@ function scalar(cell:ExcelJS.Cell):string|number|Date {
  if(typeof v==='object'&&'richText' in v)return v.richText.map(x=>x.text).join('');
  throw new Error('입력 셀의 수식·링크·오류 값은 지원하지 않습니다. 값으로 붙여넣어 주세요.');
 }
+/** dateValue: 공통 형식·설정·표현을 제공한다. 변경 시 호출 화면과 회귀 테스트의 호환성을 확인한다. 관련 변경은 #26, #62, #67 (월별 증빙·지급 잠금·LEGACY 원본 보존) 및 호출부 테스트와 함께 확인한다. */
 function dateValue(value:unknown,month:string):string {
  if(value instanceof Date)return value.toISOString().slice(0,10);
  if(typeof value==='number') { if(value>=1&&value<=31)return `${month}-${String(value).padStart(2,'0')}`;return new Date(Date.UTC(1899,11,30)+value*86400000).toISOString().slice(0,10); }
@@ -40,9 +49,13 @@ function dateValue(value:unknown,month:string):string {
  const m=/^(?:(\d{4})[.\-/])?(\d{1,2})[.\-/](\d{1,2})\.?$/.exec(s);
  return m?`${m[1]||month.slice(0,4)}-${m[2].padStart(2,'0')}-${m[3].padStart(2,'0')}`:s;
 }
+/** numberValue: 공통 형식·설정·표현을 제공한다. 변경 시 호출 화면과 회귀 테스트의 호환성을 확인한다. 관련 변경은 #26, #62, #67 (월별 증빙·지급 잠금·LEGACY 원본 보존) 및 호출부 테스트와 함께 확인한다. */
 const numberValue=(v:unknown)=>typeof v==='number'?v:/^\d[\d,]*$/.test(String(v))?Number(String(v).replaceAll(',','')):NaN;
+/** purpose: 공통 형식·설정·표현을 제공한다. 변경 시 호출 화면과 회귀 테스트의 호환성을 확인한다. 관련 변경은 #26, #62, #67 (월별 증빙·지급 잠금·LEGACY 원본 보존) 및 호출부 테스트와 함께 확인한다. */
 function purpose(value:string):Purpose { return (Object.entries(PURPOSES).find(([,label])=>clean(label)===clean(value))?.[0]||(/야근|식대/.test(value)?'OVERTIME':/회식/.test(value)?'DINING':/주유|유류/.test(value)?'FUEL':/통행|톨/.test(value)?'TOLL':'OTHER')) as Purpose; }
+/** base: 공통 형식·설정·표현을 제공한다. 변경 시 호출 화면과 회귀 테스트의 호환성을 확인한다. 관련 변경은 #26, #62, #67 (월별 증빙·지급 잠금·LEGACY 원본 보존) 및 호출부 테스트와 함께 확인한다. */
 function base(month:string):ItemInput { return {id:randomUUID(),version:0,usage_date:`${month}-01`,expense_type:'OTHER',merchant:'',description:'',account_category:'기타',amount:0,evidence_type:'개인카드',payment_method:'PERSONAL_CARD',project_id:null,trip_context:'',notes:'',attachment_id:'',attendees:[]}; }
+/** parseWorkbook: 공통 형식·설정·표현을 제공한다. 변경 시 호출 화면과 회귀 테스트의 호환성을 확인한다. 관련 변경은 #26, #62, #67 (월별 증빙·지급 잠금·LEGACY 원본 보존) 및 호출부 테스트와 함께 확인한다. */
 export async function parseWorkbook(bytes:Buffer,filename:string,month:string,vehicleDate:string,employees:{id:string;name:string;company_email:string}[],cards:PaymentCard[]=[]):Promise<Preview> {
  const result:Preview={filename,month,items:[],problems:[]};
  const mapCard=(i:ItemInput,value:unknown)=>{
@@ -153,6 +166,7 @@ export async function parseWorkbook(bytes:Buffer,filename:string,month:string,ve
  }catch(e){error((e as Error).message||'Excel 파일을 읽을 수 없습니다.');}
  return result;
 }
+/** templateWorkbook: 공통 형식·설정·표현을 제공한다. 변경 시 호출 화면과 회귀 테스트의 호환성을 확인한다. 관련 변경은 #26, #62, #67 (월별 증빙·지급 잠금·LEGACY 원본 보존) 및 호출부 테스트와 함께 확인한다. */
 export async function templateWorkbook(month:string,employee='',cards:PaymentCard[]=[]) {
  const book=new ExcelJS.Workbook();const sheet=book.addWorksheet('지출결의서');
  sheet.addRow(['사용월',month,'직원',employee]);sheet.addRow(['안내','회식 참석자는 이메일:한도사용액을 세미콜론으로 구분합니다. 증빙은 업로드 화면에서 별도 첨부합니다.']);
@@ -164,6 +178,7 @@ export async function templateWorkbook(month:string,employee='',cards:PaymentCar
  for(const s of book.worksheets){s.columns.forEach(c=>c.width=24);s.views=[{state:'frozen',ySplit:s===sheet?3:1}];}
  return Buffer.from(await book.xlsx.writeBuffer());
 }
+/** exportWorkbook: 공통 형식·설정·표현을 제공한다. 변경 시 호출 화면과 회귀 테스트의 호환성을 확인한다. 관련 변경은 #26, #62, #67 (월별 증빙·지급 잠금·LEGACY 원본 보존) 및 호출부 테스트와 함께 확인한다. */
 export async function exportWorkbook(rows:Record<string,string|number>[]) {
  const book=new ExcelJS.Workbook(),sheet=book.addWorksheet('경비 내역');
  if(rows.length){sheet.columns=Object.keys(rows[0]).map(key=>({header:key,key,width:22}));rows.forEach(r=>sheet.addRow(r));sheet.autoFilter={from:{row:1,column:1},to:{row:1,column:sheet.columnCount}};}

@@ -1,3 +1,8 @@
+/**
+ * [업무 안내 · Issue #67]
+ * 직원이 작성하는 개인 경력과 프로필: 가상 입력의 정상 결과와 권한·오류 결과를 비교한다. 운영 원본이나 실제 지급을 사용하지 않는다.
+ * 관련 정책: #63, #35, #67 (공식 투입과 개인 Career 독립). 오류·예외는 호출자에게 전달하며 접근 범위를 넓혀 해결하지 않는다.
+ */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -10,6 +15,7 @@ import {careerWorkbook} from '../src/lib/career/export';
 import {elapsedMonths} from '../src/lib/career/types';
 const values={project_id:projectId,prior_project_name:'',source_kind:'DXT',start_date:'2020-01-01',end_date:'2020-03-01',job_function:'',role:'',responsibilities:'',skills:[]};
 const profile={first_it_start:'2010-01-01',education:['TEST 대학'],prior_employment:['TEST 이전 회사'],certificates:[],role_tags:['분석'],skill_tags:['SQL']};
+/** database: 가상 입력의 정상 결과와 권한·오류 결과를 비교한다. 운영 원본이나 실제 지급을 사용하지 않는다. 관련 변경은 #63, #35, #67 (공식 투입과 개인 Career 독립) 및 호출부 테스트와 함께 확인한다. */
 async function database(){const db=await projectDatabase();for(const file of ['20261130023630_project_career_access.sql','20261130023712_independent_career_profiles.sql'])await db.exec(readFileSync('supabase/migrations/'+file,'utf8'));return db;}
 test('independent career preserves legacy snapshot, owns dates, atomic batch and profile confirmation',async()=>{const db=await database();try{
  const before=(await db.query('select * from project_assignment order by id')).rows;

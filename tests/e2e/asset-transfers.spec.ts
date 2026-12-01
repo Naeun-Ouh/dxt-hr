@@ -1,21 +1,33 @@
+/**
+ * [업무 안내 · Issue #67]
+ * 애플리케이션 실행과 통합 검증: 가상 입력의 정상 결과와 권한·오류 결과를 비교한다. 운영 원본이나 실제 지급을 사용하지 않는다.
+ * 관련 정책: #35, #67 및 docs/PERMISSIONS.md. 오류·예외는 호출자에게 전달하며 접근 범위를 넓혀 해결하지 않는다.
+ */
 import { test,expect,type Page,type APIRequestContext } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
 import { loginAs,tokenFor } from './fixtures';
 const person='10000000-0000-4000-8000-000000000001',colleague='10000000-0000-4000-8000-000000000002',leader='10000000-0000-4000-8000-000000000004';
+/** today: 가상 입력의 정상 결과와 권한·오류 결과를 비교한다. 운영 원본이나 실제 지급을 사용하지 않는다. 관련 변경은 #35, #67 및 docs/PERMISSIONS.md 및 호출부 테스트와 함께 확인한다. */
 const today=()=>new Date().toLocaleDateString('en-CA',{timeZone:'Asia/Seoul'});
+/** headers: 가상 입력의 정상 결과와 권한·오류 결과를 비교한다. 운영 원본이나 실제 지급을 사용하지 않는다. 관련 변경은 #35, #67 및 docs/PERMISSIONS.md 및 호출부 테스트와 함께 확인한다. */
 const headers=(role:string)=>({Authorization:'Bearer '+tokenFor(role)});
+/** rpc: 가상 입력의 정상 결과와 권한·오류 결과를 비교한다. 운영 원본이나 실제 지급을 사용하지 않는다. 관련 변경은 #35, #67 및 docs/PERMISSIONS.md 및 호출부 테스트와 함께 확인한다. */
 const rpc=(api:APIRequestContext,role:string,name:string,data:unknown)=>api.post('http://localhost:54329/rest/v1/rpc/'+name,{headers:headers(role),data});
+/** read: 가상 입력의 정상 결과와 권한·오류 결과를 비교한다. 운영 원본이나 실제 지급을 사용하지 않는다. 관련 변경은 #35, #67 및 docs/PERMISSIONS.md 및 호출부 테스트와 함께 확인한다. */
 async function read(api:APIRequestContext,role:string,table:string,query:string){const response=await api.get('http://localhost:54329/rest/v1/'+table+'?'+query,{headers:headers(role)});expect(response.ok()).toBe(true);return response.json();}
+/** rejectedAction: 가상 입력의 정상 결과와 권한·오류 결과를 비교한다. 운영 원본이나 실제 지급을 사용하지 않는다. 관련 변경은 #35, #67 및 docs/PERMISSIONS.md 및 호출부 테스트와 함께 확인한다. */
 async function rejectedAction(page:Page,button:string){
  const response=page.waitForResponse(r=>r.request().method()==='POST'&&Boolean(r.request().headers()['next-action']));
  await page.getByRole('button',{name:button,exact:true}).click();expect((await response).status()).toBe(404);
 }
+/** create: 가상 입력의 정상 결과와 권한·오류 결과를 비교한다. 운영 원본이나 실제 지급을 사용하지 않는다. 관련 변경은 #35, #67 및 docs/PERMISSIONS.md 및 호출부 테스트와 함께 확인한다. */
 async function create(api:APIRequestContext,holder=person){
  const id=randomUUID(),serial='HANDOFF-'+id.slice(0,8);
  expect((await rpc(api,'it','save_asset',{p_id:id,p_expected_version:0,p_values:{type:'NOTEBOOK',model:'인계 테스트 노트북',serial_number:serial,status:'IN_USE',current_holder_id:holder}})).ok()).toBe(true);
  const [assignment]=await read(api,'it','asset_assignment','select=id&asset_id=eq.'+id);
  return {id,serial,assignment:assignment.id};
 }
+/** requestTransfer: 가상 입력의 정상 결과와 권한·오류 결과를 비교한다. 운영 원본이나 실제 지급을 사용하지 않는다. 관련 변경은 #35, #67 및 docs/PERMISSIONS.md 및 호출부 테스트와 함께 확인한다. */
 async function requestTransfer(api:APIRequestContext,asset:{id:string;assignment:string},role='employee',recipient=colleague){
  const id=randomUUID();expect((await rpc(api,role,'request_asset_transfer',{p_id:id,p_asset:asset.id,p_assignment:asset.assignment,p_recipient:recipient,p_date:today(),p_memo:'브라우저 인계 검증'})).ok()).toBe(true);return id;
 }

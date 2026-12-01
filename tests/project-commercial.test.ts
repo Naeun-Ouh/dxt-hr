@@ -1,3 +1,8 @@
+/**
+ * [업무 안내 · Issue #67]
+ * 애플리케이션 실행과 통합 검증: 가상 입력의 정상 결과와 권한·오류 결과를 비교한다. 운영 원본이나 실제 지급을 사용하지 않는다.
+ * 관련 정책: #63, #35, #67 (공식 투입과 개인 Career 독립). 오류·예외는 호출자에게 전달하며 접근 범위를 넓혀 해결하지 않는다.
+ */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -7,8 +12,11 @@ import {projectDatabase,projectId,assignmentId,secondProjectId} from './project-
 import {asUser} from './domain-fixture';
 import {contractSummary,validateCommercial,sumAmounts,type ContractRow,type MonthRow} from '../src/lib/projects/commercial';
 import {commercialWorkbook,previewCommercialWorkbook} from '../src/lib/projects/commercial-excel';
+/** contract: 가상 입력의 정상 결과와 권한·오류 결과를 비교한다. 운영 원본이나 실제 지급을 사용하지 않는다. 관련 변경은 #63, #35, #67 (공식 투입과 개인 Career 독립) 및 호출부 테스트와 함께 확인한다. */
 const contract=(patch:Partial<ContractRow>={}):ContractRow=>({id:randomUUID(),version:0,title:'합성 계약',contract_date:'2026-11-30',amount:'100.25',currency:'KRW',vat:'EXCLUDED',verification:'VERIFIED',reference:'합성 확인 근거',...patch});
+/** month: 가상 입력의 정상 결과와 권한·오류 결과를 비교한다. 운영 원본이나 실제 지급을 사용하지 않는다. 관련 변경은 #63, #35, #67 (공식 투입과 개인 Career 독립) 및 호출부 테스트와 함께 확인한다. */
 const month=(patch:Partial<MonthRow>={}):MonthRow=>({id:randomUUID(),version:0,assignment_id:assignmentId,month:'2026-06-01',mm:'0.125',amount:null,currency:null,vat:'UNKNOWN',reference:null,...patch});
+/** dbFixture: 가상 입력의 정상 결과와 권한·오류 결과를 비교한다. 운영 원본이나 실제 지급을 사용하지 않는다. 관련 변경은 #63, #35, #67 (공식 투입과 개인 Career 독립) 및 호출부 테스트와 함께 확인한다. */
 async function dbFixture(){const db=await projectDatabase();await db.exec(`create schema storage;create table storage.buckets(id text primary key,name text,public boolean,file_size_limit bigint,allowed_mime_types text[]);create table storage.objects(id uuid primary key default gen_random_uuid(),bucket_id text references storage.buckets(id),name text,metadata jsonb);alter table storage.objects enable row level security;grant usage on schema storage to authenticated,anon;grant select,insert,update,delete on storage.objects to authenticated,anon;`);for(const path of ['20261130023630_project_career_access.sql','20261130023814_project_commercial_workspace.sql','20261130031901_project_document_verified_finalize.sql'])await db.exec(readFileSync('supabase/migrations/'+path,'utf8'));return db;}
 test('commercial nullable values, exact sums and year grouping never infer revenue or combine currency/VAT',()=>{
  assert.equal(sumAmounts(['0.1','0.2',null,'999999999999.99']),'1000000000000.29');

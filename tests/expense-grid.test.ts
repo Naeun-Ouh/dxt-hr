@@ -1,3 +1,8 @@
+/**
+ * [업무 안내 · Issue #67]
+ * 애플리케이션 실행과 통합 검증: 가상 입력의 정상 결과와 권한·오류 결과를 비교한다. 운영 원본이나 실제 지급을 사용하지 않는다.
+ * 관련 정책: #26, #62, #67 (월별 증빙·지급 잠금·LEGACY 원본 보존). 오류·예외는 호출자에게 전달하며 접근 범위를 넓혀 해결하지 않는다.
+ */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
@@ -7,6 +12,7 @@ import {claimId,otherClaimId,itemId,otherItemId,receiptId,otherReceiptId,current
 import {blankRow,duplicateRow,importRows,pasteRows,gridProblems} from '../src/lib/expenses/grid';
 import type {ItemInput} from '../src/lib/expenses/types';
 const row=expenseValues as ItemInput;
+/** save: 가상 입력의 정상 결과와 권한·오류 결과를 비교한다. 운영 원본이나 실제 지급을 사용하지 않는다. 관련 변경은 #26, #62, #67 (월별 증빙·지급 잠금·LEGACY 원본 보존) 및 호출부 테스트와 함께 확인한다. */
 const save=(db:Awaited<ReturnType<typeof database>>,items:unknown[],deleted:unknown[]=[],version=1,claim=claimId,user='employee')=>asUser(db,user,tx=>tx.query('select save_expense_grid($1,$2,$3,$4,$5,$6)',[claim,currentMonth+'-01',version,JSON.stringify(items),JSON.stringify(deleted),'']));
 test('grid paste preserves persisted rows, validates malformed data, duplicates/imports/reset remain local',()=>{
  const rows=pasteRows([row],`${currentMonth}-01\t교육비\t교육훈련비\tOpenAI\t구독료\t271,818`,itemId,0,currentMonth,randomUUID);

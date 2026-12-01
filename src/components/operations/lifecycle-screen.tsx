@@ -1,3 +1,8 @@
+/**
+ * [업무 안내 · Issue #67]
+ * 입퇴사·공지·경조사 운영: 허용된 업무 데이터로 화면과 입력을 구성한다. 화면에 숨기는 것만으로 접근을 허용하거나 차단하지 않는다.
+ * 관련 정책: #35, #67 및 docs/PERMISSIONS.md. 오류·예외는 호출자에게 전달하며 접근 범위를 넓혀 해결하지 않는다.
+ */
 import Link from 'next/link';
 import {PageHeader,DataTable,Alert,StatusTag} from '@/components/ui/primitives';
 import {lifecycleData} from '@/lib/operations/lifecycle-data';
@@ -7,6 +12,7 @@ import {TASK_LABELS,TASK_STATES} from '@/lib/operations/types';
 import {STATUS_LABELS} from '@/lib/contracts/types';
 import {DOCUMENT_TYPES} from '@/lib/hr-documents/types';
 import {LifecycleWorkspace} from './lifecycle-workspace';
+/** LifecycleScreen: 허용된 업무 데이터로 화면과 입력을 구성한다. 화면에 숨기는 것만으로 접근을 허용하거나 차단하지 않는다. 관련 변경은 #35, #67 및 docs/PERMISSIONS.md 및 호출부 테스트와 함께 확인한다. */
 export async function LifecycleScreen({id}:{id?:string}){
  const data=await lifecycleData(id),{principal,records,people,tasks,today}=data;
  if(!id)return <><PageHeader title="입퇴사 업무" description="진행 중인 체크리스트와 다음 확인 항목을 한곳에서 이어갑니다." actions={<><Link className="button primary" href="/admin/onboarding/new">온보딩 시작</Link>{can(principal,'OFFBOARDING_MANAGE')&&<Link className="button" href="/admin/offboarding/new">퇴사 등록</Link>}</>}/><LifecycleWorkspace records={records} people={people} tasks={tasks} today={today}/></>;

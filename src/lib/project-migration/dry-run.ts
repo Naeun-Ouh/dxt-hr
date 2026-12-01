@@ -1,3 +1,8 @@
+/**
+ * [업무 안내 · Issue #67]
+ * 원본 보존과 데이터 이관 후보 검토: 공통 형식·설정·표현을 제공한다. 변경 시 호출 화면과 회귀 테스트의 호환성을 확인한다.
+ * 관련 정책: #63, #35, #67 (공식 투입과 개인 Career 독립). 오류·예외는 호출자에게 전달하며 접근 범위를 넓혀 해결하지 않는다.
+ */
 import ExcelJS from 'exceljs';
 import {createHash} from 'node:crypto';
 
@@ -12,7 +17,9 @@ export type MasterEntry={id:string;name:string;sourceKeys:string[]};
 export type Master={employees:MasterEntry[];projects:MasterEntry[]};
 type Values=Record<string,string|null>;
 type Row={sheet:string;row:number;sourceKey:string|null;provenance:string;values:Values;sourceValues:Values;employeeId:string|null;projectId:string|null;reasons:string[]};
+/** digest: 공통 형식·설정·표현을 제공한다. 변경 시 호출 화면과 회귀 테스트의 호환성을 확인한다. 관련 변경은 #63, #35, #67 (공식 투입과 개인 Career 독립) 및 호출부 테스트와 함께 확인한다. */
 const digest=(value:string|Buffer)=>createHash('sha256').update(value).digest('hex');
+/** masterIndex: 공통 형식·설정·표현을 제공한다. 변경 시 호출 화면과 회귀 테스트의 호환성을 확인한다. 관련 변경은 #63, #35, #67 (공식 투입과 개인 Career 독립) 및 호출부 테스트와 함께 확인한다. */
 function masterIndex(entries:MasterEntry[]){
  const index=new Map<string,MasterEntry>(),ids=new Set<string>();
  if(!Array.isArray(entries)||entries.length>10000)throw Error('MASTER_FORMAT');
@@ -20,20 +27,25 @@ function masterIndex(entries:MasterEntry[]){
   for(const key of e.sourceKeys){if(typeof key!=='string'||!key.trim()||index.has(key))throw Error('AMBIGUOUS_MASTER_KEY');index.set(key,e);}
  }return index;
 }
+/** text: 공통 형식·설정·표현을 제공한다. 변경 시 호출 화면과 회귀 테스트의 호환성을 확인한다. 관련 변경은 #63, #35, #67 (공식 투입과 개인 Career 독립) 및 호출부 테스트와 함께 확인한다. */
 function text(cell:ExcelJS.Cell):string|null{
  if(cell.value===null||cell.value===undefined||cell.value==='')return null;
  if(typeof cell.value!=='string')throw Error('NORMALIZED_TEXT_CELLS_REQUIRED');
  if(cell.value.length>4000)throw Error('CELL_LIMIT');return cell.value.trim()||null;
 }
+/** date: 공통 형식·설정·표현을 제공한다. 변경 시 호출 화면과 회귀 테스트의 호환성을 확인한다. 관련 변경은 #63, #35, #67 (공식 투입과 개인 Career 독립) 및 호출부 테스트와 함께 확인한다. */
 function date(value:string|null,reasons:string[],field:string){
  if(!value){reasons.push(field+'_UNKNOWN');return null;}
  const d=new Date(value+'T00:00:00Z');if(!/^\d{4}-\d{2}-\d{2}$/.test(value)||!Number.isFinite(d.getTime())||d.toISOString().slice(0,10)!==value){reasons.push(field+'_INVALID');return null;}return value;
 }
+/** decimal: 공통 형식·설정·표현을 제공한다. 변경 시 호출 화면과 회귀 테스트의 호환성을 확인한다. 관련 변경은 #63, #35, #67 (공식 투입과 개인 Career 독립) 및 호출부 테스트와 함께 확인한다. */
 function decimal(value:string|null,reasons:string[],field:string){
  if(!value){reasons.push(field+'_UNKNOWN');return null;}
  if(!/^(0|[1-9]\d{0,17})(\.\d{1,6})?$/.test(value)){reasons.push(field+'_INVALID');return null;}return value;
 }
+/** add: 공통 형식·설정·표현을 제공한다. 변경 시 호출 화면과 회귀 테스트의 호환성을 확인한다. 관련 변경은 #63, #35, #67 (공식 투입과 개인 Career 독립) 및 호출부 테스트와 함께 확인한다. */
 function add(a:string,b:string){const [ai,af='']=a.split('.'),[bi,bf='']=b.split('.'),scale=Math.max(af.length,bf.length);const sum=(BigInt(ai+af.padEnd(scale,'0'))+BigInt(bi+bf.padEnd(scale,'0'))).toString().padStart(scale+1,'0');return scale?(sum.slice(0,-scale)+'.'+sum.slice(-scale)).replace(/\.?0+$/,''):sum;}
+/** previewProjectMigration: 공통 형식·설정·표현을 제공한다. 변경 시 호출 화면과 회귀 테스트의 호환성을 확인한다. 관련 변경은 #63, #35, #67 (공식 투입과 개인 Career 독립) 및 호출부 테스트와 함께 확인한다. */
 export async function previewProjectMigration(bytes:Buffer,master:Master){
  if(bytes.length>10*1024*1024)throw Error('SOURCE_LIMIT');
  const employees=masterIndex(master.employees),projects=masterIndex(master.projects);

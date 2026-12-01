@@ -1,3 +1,8 @@
+/**
+ * [업무 안내 · Issue #67]
+ * 애플리케이션 실행과 통합 검증: 가상 입력의 정상 결과와 권한·오류 결과를 비교한다. 운영 원본이나 실제 지급을 사용하지 않는다.
+ * 관련 정책: #35, #67 및 docs/PERMISSIONS.md. 오류·예외는 호출자에게 전달하며 접근 범위를 넓혀 해결하지 않는다.
+ */
 import {PAYROLL_COLUMNS} from '../../src/lib/payroll/types';
 import {CAREER_FIELDS,PROFILE_FIELDS} from '../../src/lib/career/types';
 import {CONTRACT_COLUMNS as PROJECT_CONTRACT_COLUMNS,MONTH_COLUMNS as PROJECT_MONTH_COLUMNS,DOCUMENT_COLUMNS as PROJECT_DOCUMENT_COLUMNS} from '../../src/lib/projects/commercial';
@@ -22,6 +27,7 @@ import { asUser } from '../domain-fixture';
 import { claimId, otherClaimId, receiptId, otherReceiptId } from '../expense-fixture';
 import { CARD_COLUMNS, CLAIM_COLUMNS, ITEM_COLUMNS, ATTACHMENT_COLUMNS, VEHICLE_COLUMNS } from '../../src/lib/expenses/types';
 import { PROJECT_COLUMNS, ASSIGNMENT_COLUMNS, EXTENSION_COLUMNS } from '../../src/lib/projects/types';
+/** main: 가상 입력의 정상 결과와 권한·오류 결과를 비교한다. 운영 원본이나 실제 지급을 사용하지 않는다. 관련 변경은 #35, #67 및 docs/PERMISSIONS.md 및 호출부 테스트와 함께 확인한다. */
 async function main() {
 const db = await assetTransferDatabase();
 await db.exec(readFileSync('supabase/migrations/20261120124228_expense_grid_workspace.sql','utf8'));

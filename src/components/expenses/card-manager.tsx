@@ -1,9 +1,15 @@
+/**
+ * [업무 안내 · Issue #67]
+ * 직원별 월 경비·증빙·지급 잠금: 허용된 업무 데이터로 화면과 입력을 구성한다. 화면에 숨기는 것만으로 접근을 허용하거나 차단하지 않는다.
+ * 관련 정책: #26, #62, #67 (월별 증빙·지급 잠금·LEGACY 원본 보존). 오류·예외는 호출자에게 전달하며 접근 범위를 넓혀 해결하지 않는다.
+ */
 'use client';
 import {useState} from 'react';
 import {Drawer} from '@/components/ui/workspace';
 import {savePaymentCard} from '@/app/actions/expenses';
 import {cardLabel} from '@/lib/expenses/cards';
 import type {PaymentCard} from '@/lib/expenses/types';
+/** CardManager: 허용된 업무 데이터로 화면과 입력을 구성한다. 화면에 숨기는 것만으로 접근을 허용하거나 차단하지 않는다. 관련 변경은 #26, #62, #67 (월별 증빙·지급 잠금·LEGACY 원본 보존) 및 호출부 테스트와 함께 확인한다. */
 export function CardManager({cards,onChange}:{cards:PaymentCard[];onChange:(cards:PaymentCard[])=>void}){
  const [open,setOpen]=useState(false),[editing,setEditing]=useState<PaymentCard|null|undefined>(),[busy,setBusy]=useState(false),[error,setError]=useState('');
  return <><button className="button" onClick={()=>setOpen(true)}>카드 관리</button><Drawer open={open} onClose={()=>{if(!busy){setOpen(false);setEditing(undefined);setError('');}}} title="카드 관리">

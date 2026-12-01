@@ -1,3 +1,8 @@
+/**
+ * [업무 안내 · Issue #67]
+ * 근로계약·본인 서명·회사 직인: 공통 형식·설정·표현을 제공한다. 변경 시 호출 화면과 회귀 테스트의 호환성을 확인한다.
+ * 관련 정책: #35, #67 및 docs/PERMISSIONS.md. 오류·예외는 호출자에게 전달하며 접근 범위를 넓혀 해결하지 않는다.
+ */
 import { PDFDocument,rgb } from 'pdf-lib';
 import fontkit from '@pdf-lib/fontkit';
 import { readFile } from 'node:fs/promises';
@@ -7,6 +12,7 @@ import type { Contract,Signature } from './types';
 import { seoulTime } from './types';
 // Fontsource ships WOFF1. Convert its lossless table container to SFNT before
 // embedding: PDF font streams require SFNT, not browser WOFF containers.
+/** sfnt: 공통 형식·설정·표현을 제공한다. 변경 시 호출 화면과 회귀 테스트의 호환성을 확인한다. 관련 변경은 #35, #67 및 docs/PERMISSIONS.md 및 호출부 테스트와 함께 확인한다. */
 export function sfnt(woff:Buffer):Buffer {
  if(woff.readUInt32BE(0)!==0x774f4646)throw new Error('Invalid font container');
  const count=woff.readUInt16BE(12),out=Buffer.alloc(woff.readUInt32BE(16));
@@ -20,6 +26,7 @@ export function sfnt(woff:Buffer):Buffer {
  return out;
 }
 // A portable server renderer; no browser, remote fonts, HTML or executable template content.
+/** contractPdf: 공통 형식·설정·표현을 제공한다. 변경 시 호출 화면과 회귀 테스트의 호환성을 확인한다. 관련 변경은 #35, #67 및 docs/PERMISSIONS.md 및 호출부 테스트와 함께 확인한다. */
 export async function contractPdf(c:Contract,body:string,hash:string,signatures:Signature[],seal?:Buffer){
  const pdf=await PDFDocument.create();pdf.registerFontkit(fontkit);
  const font=await pdf.embedFont(sfnt(await readFile(path.join(process.cwd(),'node_modules/@fontsource/noto-sans-kr/files/noto-sans-kr-korean-400-normal.woff'))),{subset:false});
