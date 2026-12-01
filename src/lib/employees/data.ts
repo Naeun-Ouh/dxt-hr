@@ -13,7 +13,7 @@ export async function employeeClient() {
 }
 export async function organizations(): Promise<Organization[]> {
   await requireCapability("EMPLOYEE_ACCESS", "/organization");
-  const { data, error } = await (await employeeClient()).from("organization").select("id,name,parent_id,type,version").order("name");
+  const { data, error } = await (await employeeClient()).from("organization").select("id,name,parent_id,type,version,responsible_employee_id,responsible_since").order("name");
   if (error) throw new Error("Organization service unavailable");
   return data as Organization[];
 }

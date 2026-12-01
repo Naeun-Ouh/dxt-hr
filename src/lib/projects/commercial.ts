@@ -1,10 +1,10 @@
 import {isUuid} from '../employees/validation';
 export const VAT={UNKNOWN:'VAT 미확정',INCLUDED:'VAT 포함',EXCLUDED:'VAT 별도',EXEMPT:'면세'} as const;
 export const VERIFICATION={UNKNOWN:'미확인',VERIFIED:'계약 확인',HISTORICAL:'과거 실적 참고'} as const;
-export type ContractRow={id:string;project_id?:string;title:string;contract_date:string|null;amount:string|null;currency:string|null;vat:keyof typeof VAT;verification:keyof typeof VERIFICATION;reference:string|null;version:number};
+export type ContractRow={start_date?:string|null;end_date?:string|null;id:string;project_id?:string;title:string;contract_date:string|null;amount:string|null;currency:string|null;vat:keyof typeof VAT;verification:keyof typeof VERIFICATION;reference:string|null;version:number};
 export type MonthRow={id:string;assignment_id:string;month:string;mm:string|null;amount:string|null;currency:string|null;vat:keyof typeof VAT;reference:string|null;version:number};
 export type ProjectDocument={id:string;contract_id:string;version:number;filename:string;mime_type:string;byte_size:number;ready:boolean;uploaded_at:string};
-export const CONTRACT_COLUMNS='id,project_id,title,contract_date,amount,currency,vat,verification,reference,version';
+export const CONTRACT_COLUMNS='id,project_id,title,contract_date,amount,currency,vat,verification,reference,version,start_date,end_date';
 export const MONTH_COLUMNS='id,assignment_id,month,mm,amount,currency,vat,reference,version';
 export const DOCUMENT_COLUMNS='id,contract_id,version,filename,mime_type,byte_size,ready,uploaded_at';
 const decimal=/^(0|[1-9]\d{0,11})(\.\d{1,2})?$/;
@@ -34,7 +34,7 @@ function monetary(row:Record<string,unknown>){const amount=inputDecimal(row.amou
 export function validateCommercial(contracts:unknown,months:unknown):{contracts:ContractRow[];months:MonthRow[]}{
  if(!Array.isArray(contracts)||contracts.length>200||!Array.isArray(months)||months.length>500)throw new Error('계약은 200행, 월별 투입은 500행 이하로 저장해 주세요.');
  const seen=new Set<string>(),keys=new Set<string>();
- const checkedContracts=contracts.map((r:Record<string,unknown>)=>{const ident=identity(r);if(seen.has(ident.id))throw new Error('중복 행입니다.');seen.add(ident.id);const money=monetary(r),verification=String(r.verification);if(!(verification in VERIFICATION)||verification==='VERIFIED'&&(money.amount===null||money.vat==='UNKNOWN'||!money.reference))throw new Error('계약 확인 상태에는 금액·VAT·근거가 필요합니다.');return {...ident,...money,title:text(r.title,200,true)!,contract_date:date(r.contract_date),verification:verification as keyof typeof VERIFICATION};});
+ const checkedContracts=contracts.map((r:Record<string,unknown>)=>{const ident=identity(r);if(seen.has(ident.id))throw new Error('중복 행입니다.');seen.add(ident.id);const money=monetary(r),verification=String(r.verification);if(!(verification in VERIFICATION)||verification==='VERIFIED'&&(money.amount===null||money.vat==='UNKNOWN'||!money.reference))throw new Error('계약 확인 상태에는 금액·VAT·근거가 필요합니다.');const start_date=date(r.start_date),end_date=date(r.end_date);if(start_date&&end_date&&end_date<start_date)throw new Error('계약 종료일은 시작일 이후여야 합니다.');return {...ident,...money,...('start_date' in r?{start_date}:{}),...('end_date' in r?{end_date}:{}),title:text(r.title,200,true)!,contract_date:date(r.contract_date),verification:verification as keyof typeof VERIFICATION};});
  const checkedMonths=months.map((r:Record<string,unknown>)=>{const ident=identity(r),month=date(r.month,false)!;if(typeof r.assignment_id!=='string'||!isUuid(r.assignment_id)||!month.endsWith('-01'))throw new Error('투입 직원과 귀속월을 확인해 주세요.');const key=`${r.assignment_id}:${month}`;if(seen.has(ident.id)||keys.has(key))throw new Error('같은 투입의 월별 행이 중복됩니다.');seen.add(ident.id);keys.add(key);return {...ident,...monetary(r),assignment_id:r.assignment_id,month,mm:inputDecimal(r.mm,true)};});
  return {contracts:checkedContracts,months:checkedMonths};
 }

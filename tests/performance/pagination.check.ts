@@ -43,6 +43,8 @@ test('selected employee scopes draft KPIs, roster and empty export',async({page,
 
 test('selected submitted employee totals match scoped export without counting unrelated staff',async({page,context})=>{
  await loginAs(context,'employee');await page.goto('/expenses?month=2026-10');
+ // The fixed October dataset becomes retroactive as the real server date advances.
+ await page.getByLabel('소급 청구 사유 (2개월 이상 필수)').fill('합성 성능 검증용 소급 청구');
  await page.getByLabel('파일 선택 (여러 개)').setInputFiles({name:'synthetic-kpi.pdf',mimeType:'application/pdf',buffer:Buffer.from('%PDF-1.4 synthetic performance receipt')});
  await page.getByRole('button',{name:/^파일 업로드/}).click();await expect(page.getByRole('status')).toContainText('업로드 결과');
  await page.getByRole('button',{name:'경비 제출',exact:true}).click();await page.getByRole('button',{name:'확인 후 제출'}).click();

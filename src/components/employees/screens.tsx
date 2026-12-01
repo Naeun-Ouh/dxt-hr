@@ -79,7 +79,10 @@ function OrganizationTree({ rows, parent, admin, trail = [] }: { rows: Organizat
 }
 export async function OrganizationScreen({ principal, query }: { principal: Principal; query: SearchParams }) {
   const rows = await organizations(), admin = can(principal, "EMPLOYEE_MANAGE");
+  const peopleResult = admin ? await (await employeeClient()).from("employee").select("id,name").order("name") : null;
+  if (peopleResult?.error) throw new Error("조직 책임자 목록을 불러오지 못했습니다.");
+  const people = peopleResult?.data || [];
   const editing = typeof query.edit === "string" ? rows.find(o => o.id === query.edit) : undefined;
   if (query.edit && (!admin || !editing)) notFound();
-  return <><PageHeader title={<>조직도</>} description={<>디엑스티의 조직과 소속 직원을 확인하세요.</>}></PageHeader>{query.saved === "1" && <p role="status" className="success-notice">조직이 저장되었습니다.</p>}<SectionCard><h2>조직 구성</h2>{rows.length ? <OrganizationTree rows={rows} parent={null} admin={admin} /> : <p className="table-empty">등록된 조직이 없습니다.</p>}</SectionCard>{admin && <OrganizationForm key={editing?.id || "new"} organization={editing} organizations={rows} />}</>;
+  return <><PageHeader title={<>조직도</>} description={<>디엑스티의 조직과 소속 직원을 확인하세요.</>}></PageHeader>{query.saved === "1" && <p role="status" className="success-notice">조직이 저장되었습니다.</p>}<SectionCard><h2>조직 구성</h2>{rows.length ? <OrganizationTree rows={rows} parent={null} admin={admin} /> : <p className="table-empty">등록된 조직이 없습니다.</p>}</SectionCard>{admin && <OrganizationForm key={editing?.id || "new"} organization={editing} organizations={rows} people={people} />}</>;
 }

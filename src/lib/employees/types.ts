@@ -6,7 +6,7 @@ export interface Employee {
   employment_status: "ACTIVE" | "INACTIVE"; work_location: string | null; version: number;
 }
 export interface EmployeeProfile extends Employee { roles: Role[] }
-export interface Organization { id: string; name: string; parent_id: string | null; type: string | null; version: number }
+export interface Organization { responsible_employee_id?: string | null; responsible_since?: string | null; id: string; name: string; parent_id: string | null; type: string | null; version: number }
 export const PRIVATE_FIELDS = ["resident_registration_number", "address", "bank_name", "bank_account", "salary", "emergency_contact"] as const;
 export type PrivateField = typeof PRIVATE_FIELDS[number];
 export type PrivateValues = Record<PrivateField, string>;

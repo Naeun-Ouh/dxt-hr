@@ -252,3 +252,7 @@ This approved boundary supersedes earlier own/team project and assignment-derive
 Career edits are self-only. `CAREER_PROFILE_READ`, `CAREER_PROFILE_EXPORT`, `CAREER_PROFILE_MANAGE` are independent explicit grants for designated ADMIN/CEO memberships; none are automatically granted by HR Private or team scope. Manage permits update requests, not editing another employee. Export of others requires READ and EXPORT. This migration grants no real membership permissions.
 
 Carryover evidence remains immutable. Non-CEO leave managers/owners use scoped RPC projections; official dates, customer details and historical free-text evidence remain restricted. Eligibility and checked benefit application are unchanged.
+
+### Master review follow-up
+
+Organization responsibility editing retains `EMPLOYEE_MANAGE` (ADMIN/CEO); it grants no login, role or capability. Contract periods, project catalog publication and approved LEGACY project mapping retain CEO-only `PROJECT_MANAGE`, checked in server actions and DB functions/RLS. Non-CEO roles cannot read mapping events or call the mapping/publication RPC. Hidden projects cannot be newly assigned to personal Career through forged IDs; existing Career history remains independent of official Assignment. Career review still requires the existing explicit private Career capabilities; no proxy edit or new grant is introduced.
