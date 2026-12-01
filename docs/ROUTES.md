@@ -84,3 +84,10 @@ Suggested Next.js route map.
 - `/leave/carryover`: EMPLOYEE_ACCESS, 본인 상태/사용 안내
 - `/admin/leave/carryover`: LEAVE_MANAGE, 기준일 근거 및 검토 이력
 - `/admin/lifecycle`, `/admin/lifecycle/[id]`: ONBOARDING_MANAGE 입퇴사 업무 통합. 각 연결 도메인은 자체 capability/RLS 재검증.
+
+## Issue #67 current implementation
+
+- `/admin/payroll`: 별도 PAYROLL_READ의 월별 기록/이력/Export; 저장은 READ+MANAGE.
+- `/api/payroll/export?period=YYYY-MM`: 동일 권한으로 월별 Excel, private/no-store.
+- `/admin/certificates`: 기존 화면에 관리자 퇴직증명서 요청 추가; 별도 퇴사자 로그인 경로 없음.
+- `/`는 My Page이며 현재 메뉴의 기준은 `src/lib/workspaces.ts`. 초기 own/team official project URL은 최신 #63 CEO-only 권한을 따른다.

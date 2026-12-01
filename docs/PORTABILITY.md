@@ -134,3 +134,5 @@ DXT's two familiar accounting sheets alongside complete normalized records.
 Employee HR documents keep portable SQL metadata/audit and logical object paths.
 `src/lib/hr-documents/storage.ts` isolates private provider upload/download. Include the
 employee-hr-documents bucket in exports/backups; no provider URLs or OCR dependency.
+
+급여 기록(Issue #67)은 기존 Employee FK·PostgreSQL RLS·트랜잭션·HR AES-256-GCM 키를 재사용한다. 별도 급여 외부 솔루션, 자동 지급 또는 공급자 종속 분석 서비스를 추가하지 않는다. 백업에는 기존 HR 키링을 포함해 복구 절차를 검증한다. 퇴직증명서는 기존 private certificate Storage/PDF 렌더러를 그대로 사용한다.

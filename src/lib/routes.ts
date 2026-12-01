@@ -10,6 +10,7 @@ export interface AppRoute {
 const employee = (path: string, title: string, group?: string, icon = "CircleX"): AppRoute => ({ path, title, group, icon, capability: "EMPLOYEE_ACCESS" });
 const managed = (path: string, title: string, capability: Capability, group: string, icon: string): AppRoute => ({ path, title, capability, group, icon });
 export const ROUTES: AppRoute[] = [
+  managed("/admin/payroll", "급여·상여 기록", "PAYROLL_READ", "관리", "FolderLock"),
   managed("/admin/career", "커리어 관리", "CAREER_PROFILE_READ", "관리", "Users2"),
   {path:"/admin/leave/simulation",title:"연차 산정 검토",capability:"LEAVE_MANAGE",icon:"CalendarCog"},
   {path:"/admin/leave/benefits",title:"대휴·이월 반영 검토",capability:"LEAVE_MANAGE",icon:"CalendarCog"},

@@ -1,5 +1,3 @@
--- READ ONLY. Run against the deployed basic-leave schema BEFORE source migration.
--- Fails closed; it neither repairs data nor assumes the monetary opening balance.
 begin read only;
 do $$ begin
  if not exists(select 1 from pg_constraint where conrelid='public.leave_ledger'::regclass and conname='leave_ledger_request_id_event_type_key' and contype='u' and pg_get_constraintdef(oid)='UNIQUE (request_id, event_type)')

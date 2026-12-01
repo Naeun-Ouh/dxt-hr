@@ -18,8 +18,10 @@ MARKER = 'DXT_DISPOSABLE_LEAVE_RACE_DATABASE'
 BENEFIT_SHA = '2bd5e0c9fc284a49f555055b8393d867d8084fb1'
 BENEFIT_FILE = 'supabase/migrations/20261126045159_leave_benefit_review_apply.sql'
 
+
 def literal(value):
     return "'" + str(value).replace("'", "''") + "'"
+
 
 def validate_target(database, port):
     if not re.fullmatch(r'dxt_leave_race_[a-z0-9_]{1,40}', database):
@@ -109,6 +111,7 @@ class Harness:
             try:p.wait(timeout=3)
             except subprocess.TimeoutExpired:p.kill();p.wait()
 
+
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--database',required=True);parser.add_argument('--port',required=True,type=int)
@@ -178,6 +181,8 @@ def main():
         args.report.write_text(json.dumps(report,indent=2)+'\n')
         print('PASS: '+str(len(h.results))+' real PostgreSQL races; synthetic database retained for inspection')
     finally:h.close()
+
+
 
 
 def run_benefits(h,owner,admin,emp,source):

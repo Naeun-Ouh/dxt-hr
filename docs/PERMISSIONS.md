@@ -256,3 +256,9 @@ Carryover evidence remains immutable. Non-CEO leave managers/owners use scoped R
 ### Master review follow-up
 
 Organization responsibility editing retains `EMPLOYEE_MANAGE` (ADMIN/CEO); it grants no login, role or capability. Contract periods, project catalog publication and approved LEGACY project mapping retain CEO-only `PROJECT_MANAGE`, checked in server actions and DB functions/RLS. Non-CEO roles cannot read mapping events or call the mapping/publication RPC. Hidden projects cannot be newly assigned to personal Career through forged IDs; existing Career history remains independent of official Assignment. Career review still requires the existing explicit private Career capabilities; no proxy edit or new grant is introduced.
+
+## Issue #67 — 급여 / 퇴직증명서
+
+PAYROLL_READ와 PAYROLL_MANAGE는 ADMIN/CEO에게 **별도로 명시 지정**하는 권한이다. CEO/HR Private도 자동 상속하지 않는다. 관리는 READ도 필요하며 실제 계정에 권한을 부여하는 migration은 없다. 직원/팀장/IT/경비관리자는 급여 행·암호문·Export에 접근하지 못한다. 서버 권한과 DB `has_payroll_capability`/RLS를 함께 사용한다. 급여 기록은 append-only 정정이며 금액·근거를 기존 HR 키로 암호화한다. 실제 지급 기능이 아니다.
+
+퇴직증명서는 기존 HR_CERTIFICATE_MANAGE에서만 요청·발급한다. Employee INACTIVE와 기존 offboarding의 확인된 퇴사일을 사용하며, 퇴사 계정 로그인이나 문서 Storage 접근을 확대하지 않는다. 기존 재직증명서의 자기 요청 정책은 유지한다.

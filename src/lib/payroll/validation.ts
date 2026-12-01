@@ -1,0 +1,24 @@
+/** 입력 누락을 0원으로 바꾸지 않고 원 단위 확인값만 받는다. 세금·연봉 인상률은 계산하지 않는다. */
+import {payrollKinds,type PayrollRecord,type PayrollValues,type PayrollView} from './types';
+import {isUuid} from '../employees/validation';
+const date=(s:string)=>/^\d{4}-\d{2}-\d{2}$/.test(s)&&Number.isFinite(Date.parse(s+'T00:00:00Z'))&&new Date(s+'T00:00:00Z').toISOString().slice(0,10)===s;
+export function validatePayroll(form:Record<string,string>){
+ const amount=(v:string)=>{if(!v.trim())return null;if(!/^\d{1,12}$/.test(v)||!Number.isSafeInteger(Number(v)))throw Error('금액은 0 이상의 원 단위 정수로 입력하세요.');return Number(v);};
+ if(!isUuid(form.id)||!isUuid(form.employee)||!/^\d{4}-\d{2}$/.test(form.period)||!date(form.period+'-01'))throw Error('직원과 귀속월을 확인하세요.');
+ if(!Object.hasOwn(payrollKinds,form.kind)||!['REVIEW','VERIFIED','VOID'].includes(form.status))throw Error('종류와 검토 상태를 확인하세요.');
+ if(!form.source.trim()||form.source.trim().length>100)throw Error('개인정보 없는 원본 식별번호를 입력하세요.');
+ for(const k of ['included','previous'])if(form[k]&&!isUuid(form[k]))throw Error('연결 기록을 확인하세요.');
+ const values:PayrollValues={gross:amount(form.gross),paid:amount(form.paid),paidDate:form.paidDate||null,effectiveDate:form.effectiveDate||null,reason:form.reason.trim(),reference:form.reference.trim()};
+ if(!values.reason||values.reason.length>1000||values.reference.length>500)throw Error('근거 사유를 1~1000자로 입력하세요.');
+ for(const v of [values.paidDate,values.effectiveDate])if(v&&!date(v))throw Error('날짜를 확인하세요.');
+ if((values.paid!==null)!==!!values.paidDate)throw Error('실지급액과 지급일은 함께 확인해야 합니다.');
+ if(form.kind==='SALARY_CHANGE'&&(values.paid!==null||!values.effectiveDate||form.included))throw Error('연봉 변경은 적용일을 기록하며 지급액에 합산하지 않습니다.');
+ if(form.status==='VERIFIED'&&(values.gross===null||!values.reference))throw Error('확정에는 총액과 원본 근거가 필요합니다.');
+ if(form.included&&values.paid!==null)throw Error('포함 상여의 실지급액은 연결된 월 급여 원본에만 기록하세요.');
+ if(form.included&&!['BONUS','INCENTIVE'].includes(form.kind))throw Error('상여·성과급만 월 급여에 포함할 수 있습니다.');
+ if(form.status==='VOID'&&!form.previous)throw Error('무효 처리는 기존 기록의 정정으로 등록하세요.');
+ return {id:form.id,employee:form.employee,period:form.period+'-01',kind:form.kind as PayrollRecord['kind'],status:form.status as PayrollRecord['status'],source:form.source.trim(),included:form.included||null,previous:form.previous||null,values};
+}
+/** 이전 버전을 남긴 채 최신 기록만 집계한다. 급여에 포함된 상여와 연봉 변경은 총액에 더하지 않는다. */
+export function currentPayroll<T extends Pick<PayrollRecord,'id'|'supersedes'>>(rows:T[]){const old=new Set(rows.map(r=>r.supersedes));return rows.filter(r=>!old.has(r.id));}
+export function payrollSummary(rows:PayrollView[]){const current=currentPayroll(rows).filter(r=>r.status!=='VOID');const verified=current.filter(r=>r.status==='VERIFIED'&&r.kind!=='SALARY_CHANGE'&&!r.included_in);return {gross:verified.reduce((s,r)=>s+(r.values.gross??0),0),paid:verified.reduce((s,r)=>s+(r.values.paid??0),0),unconfirmed:current.filter(r=>r.status==='REVIEW').length,missingPaid:verified.filter(r=>r.values.paid===null).length};}

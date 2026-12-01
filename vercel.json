@@ -2,7 +2,8 @@
   "git": {
     "deploymentEnabled": {
       "codex/integrate-62-64": false,
-      "codex/master-crud-followup": false
+      "codex/master-crud-followup": false,
+      "codex/issue-67-completion": false
     }
   }
 }

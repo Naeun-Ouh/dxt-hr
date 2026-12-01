@@ -6,3 +6,5 @@ node_modules/
 test-results/
 playwright-report/
 .DS_Store
+# Issue #67: 업로드 승인 대기인 합성 화면 증거는 로컬에 보존한다.
+/docs/screenshots/issue67-*.png

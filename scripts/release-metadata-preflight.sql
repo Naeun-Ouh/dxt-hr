@@ -1,6 +1,3 @@
--- Read-only metadata inventory. No employee rows, object paths, keys or Auth tokens.
--- Run on the explicitly selected staging project; compare with the reviewed app SHA.
--- This is not user-session RLS acceptance, migration authorization or a release PASS.
 begin read only;
 select jsonb_build_object(
   'migrations', (select jsonb_agg(jsonb_build_object('version',version,'name',name) order by version)

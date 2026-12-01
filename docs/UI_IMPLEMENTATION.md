@@ -195,3 +195,7 @@ DXT v2 compact toolbar/table/modal 사용. 관리자 근거 등록→검토→�
 ## 입퇴사 업무 통합
 
 `/admin/lifecycle`은 compact 검색/업무/상태 toolbar와 작업 table, 직원 상세는 checklist와 관련 업무 rail을 제공한다. 기존 task 편집/완료 흐름에 연결하며 자동 완료/새 업무 정책을 추가하지 않는다. [세부 범위](ISSUE_35_LIFECYCLE.md).
+
+### Issue #67 — 급여·퇴직증명서
+
+급여는 기존 PageHeader/SummaryStrip/WorkToolbar/DataTable/Modal을 재사용한다. 월별 확인 총액과 실지급 미확인을 구분하고 정정 전 이력을 선택해 본다. 퇴직증명서는 기존 관리자 발급 목록/모달에 통합하며 별도 업무 화면이나 비활성 로그인 경로를 만들지 않는다. Figma 기존 HR 화면과 #29의 DXT v2 compact 밀도를 유지한다.

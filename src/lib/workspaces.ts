@@ -15,6 +15,7 @@ const employee:Workspace[]=[
  {id:'assets',label:'자산',icon:'Laptop',links:[link('/assets/me','내 장비 / 인계 / 이력')]},
 ];
 const admin:Workspace[]=[
+ {id:'payroll',label:'급여관리',icon:'FolderLock',links:[link('/admin/payroll','급여·상여 / 인상 이력')]},
  {id:'employees',label:'직원관리',icon:'UserCog',links:[link('/admin/employees','직원 현황'),link('/admin/career','커리어 조회'),link('/admin/lifecycle','입퇴사 업무'),link('/admin/onboarding','온보딩'),link('/admin/offboarding','퇴사 관리')]},
  {id:'organization',label:'조직관리',icon:'ChartNetwork',links:[link('/organization?workspace=admin','조직 관리','EMPLOYEE_MANAGE')]},
  {id:'leave-admin',label:'휴가관리',icon:'CalendarCog',links:[link('/admin/leave','직원별 원장'),link('/admin/leave/simulation','연차 산정 검토'),link('/admin/leave/benefits','대휴 / 이월 지급'),link('/leave/approvals','팀 휴가 승인'),link('/leave/weekend-work/approvals','주말근무 검토'),link('/admin/leave/carryover','이월 검토'),link('/admin/holidays','휴일 관리')]},

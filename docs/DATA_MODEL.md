@@ -419,3 +419,9 @@ uniqueness constraint. See `PHASE_4B_SOURCES_BIRTHDAY.md`.
 - `project_contract.start_date/end_date` are nullable contract periods, distinct from contract date and official Assignment dates. Commercial revisions preserve these values; old import payloads without period fields preserve existing dates.
 - `project.catalog_visible` controls new personal Career selection. Existing personal references remain readable/editable when a project is hidden. New hidden-project references are rejected by DB trigger. Only CEO can change publication through a version-checked RPC.
 - `review_legacy_expense_project` lets CEO approve an initial link or correction with expected previous project and a reason. It reuses the migration batch snapshot/lock and append-only mapping event (previous project + actor), changing no original transaction, amount or provenance. Rollback retains mapping evidence. Offline import remains owner-only.
+
+## Issue #67 — 확인된 급여 기록과 퇴직증명서
+
+`payroll_record`는 Employee FK, 귀속월, 구분, 원본 식별번호, 검토상태와 암호화된 총액/실지급액/실지급일/적용일/근거를 보관한다. `supersedes`의 unique FK는 하나의 이전 버전에 정정이 두 번 갈라지는 것을 차단한다. 최초 월 급여는 직원·월 고유이며, 상여·성과급의 `included_in`은 동일 직원/월의 급여를 가리킨다. 포함 상여 및 연봉 변경은 월 총액에 중복 합산하지 않는다. 포함 상여의 실제 지급액은 연결된 월 급여 원본에만 기록하여 중복 집계를 차단한다. 실제 송금·세금 계산·근로조건 변경을 실행하지 않는다.
+
+기존 `hr_certificate`에 `certificate_type`을 추가한다. 기존 행은 EMPLOYMENT이며 RETIREMENT 요청과 승인 시 기존 `operation_case.resignation_date` 및 INACTIVE를 확인한다. 승인 snapshot에 퇴사일을 고정하고 기존 private PDF/직인/불변 상태/감사 이력을 재사용한다.

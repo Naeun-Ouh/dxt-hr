@@ -1,3 +1,4 @@
+import {PayrollScreen} from '@/components/payroll/screen';
 import {CareerWorkspaceScreen, CareerAdminScreen} from '@/components/career/screens';
 import {LeaveSimulationScreen} from '@/components/leave-simulation/screen';
 import {LeaveBenefitsScreen} from '@/components/leave-benefits/screen';
@@ -37,6 +38,7 @@ export default async function ProtectedPage({ params, searchParams }: { params: 
   const query = await searchParams;
   let screen: React.ReactNode;
   switch (route.path) {
+    case "/admin/payroll":screen=<PayrollScreen query={query}/>;break;
     case "/":case "/me":screen=<MyPage/>;break;
     case "/admin/leave/simulation":screen=<LeaveSimulationScreen/>;break;
     case "/admin/leave/benefits":screen=<LeaveBenefitsScreen/>;break;

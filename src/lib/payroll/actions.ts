@@ -1,0 +1,29 @@
+'use server';
+/** 사용자 입력을 검증·암호화한 후 DB 권한/중복 검사에 맡긴다. 지급 실행이나 직원 권한 부여 기능이 아니다. */
+import {revalidatePath} from 'next/cache';
+import {requireCapability} from '../auth/access';
+import {employeeClient} from '../employees/data';
+import {decryptHr,encryptHr} from '../employees/crypto-server';
+import {validatePayroll} from './validation';
+export async function savePayroll(form:FormData):Promise<{error?:string;ok?:boolean}>{
+ await requireCapability('PAYROLL_READ');await requireCapability('PAYROLL_MANAGE');
+ let p;try{p=validatePayroll(Object.fromEntries([...form.entries()].map(([k,v])=>[k,typeof v==='string'?v:''])));}catch(e){return {error:e instanceof Error?e.message:'입력 확인이 필요합니다.'};}
+ const db=await employeeClient();
+ if(p.values.paidDate&&p.values.paidDate>new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Seoul',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date()))return {error:'미래 지급일은 실제 지급으로 기록할 수 없습니다.'};
+ if(p.included){
+  const {data:parent,error:parentError}=await db.from('payroll_record').select('id,employee_id,period,kind,status,encrypted_payload').eq('id',p.included).maybeSingle();
+  if(parentError||!parent||parent.employee_id!==p.employee||parent.period!==p.period||parent.kind!=='PAYROLL'||parent.status==='VOID')return {error:'같은 직원·귀속월의 유효한 월 급여를 선택하세요.'};
+  if(p.status==='VERIFIED'&&parent.status!=='VERIFIED')return {error:'포함된 월 급여를 먼저 확정하세요.'};
+  try{const gross=(JSON.parse(decryptHr(parent.encrypted_payload,`${parent.id}:payroll`)) as {gross:number|null}).gross;
+   if(p.values.gross!==null&&gross!==null&&p.values.gross>gross)return {error:'포함 상여가 월 급여 총액보다 큽니다. 원본을 확인하세요.'};
+  }catch{return {error:'원본 급여 근거를 확인할 수 없습니다.'};}
+ }
+
+ // 같은 요청의 재전송은 먼저 기존 값을 확인한다. 매번 다른 암호화 난수로 중복 이력을 만들지 않는다.
+ const {data:existing,error:readError}=await db.from('payroll_record').select('id').eq('id',p.id).maybeSingle();
+ if(readError)return {error:'권한 또는 연결을 확인하세요.'};
+ if(existing)return {error:'이미 처리된 요청입니다. 목록을 새로고침해 확인하세요.'};
+ const {error}=await db.rpc('record_payroll',{p_id:p.id,p_employee:p.employee,p_period:p.period,p_kind:p.kind,p_reference:p.source,p_status:p.status,p_included:p.included,p_previous:p.previous,p_ciphertext:encryptHr(JSON.stringify(p.values),`${p.id}:payroll`)});
+ if(error)return {error:'저장하지 못했습니다. 중복 원본·월 급여·동시 정정 또는 권한을 확인하세요.'};
+ revalidatePath('/admin/payroll');return {ok:true};
+}
