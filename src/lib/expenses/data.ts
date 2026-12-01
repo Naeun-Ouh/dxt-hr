@@ -1,3 +1,18 @@
+/**
+ * [최종 사용자 리뷰 안내]
+ * 파일 목적·업무: 직원별 월 경비·증빙·지급 잠금.
+ * 입력: 아래 함수 인자와 호출부의 인증된 업무 요청. 출력: 반환 자료 또는 오류; 구체적 구조는 함수의 반환문/타입을 기준으로 함.
+ * 회사 정책: docs/BUSINESS_RULES.md 및 기존 파일의 Issue 근거를 적용. 미확정 값을 실제 원본/승인으로 간주하지 않음.
+ * 데이터 연결: 직접 호출 current_employee_id, expense_account_category, own_project_catalog.
+ * 권한·보안: docs/PERMISSIONS.md의 호출자 범위와 서버/DB 검사를 유지한다. 오류 해결을 위해 권한을 넓히지 않는다.
+ * 예외 처리: 누락·잘못된 값의 처리는 아래 검증/오류 분기를 따른다. 비밀정보를 오류 메시지나 로그에 추가하지 않는다.
+ * 변경 시 영향: expenseRows, expenseData, expenseDetail, expenseMutationSession, expenseOptions, ownPaymentCards, ownRoutePresets, expenseMigrationBatches의 호출부·표시/저장 형식와 관련 테스트를 함께 확인. SQL/원본 이력은 별도 설명 문서와 대조.
+ */
+/**
+ * [업무 안내 · Issue #67]
+ * 직원별 월 경비·증빙·지급 잠금: 인증된 요청의 저장 데이터를 조회해 화면에 필요한 범위로 반환한다. 조회 실패를 임의 데이터로 대체하지 않는다.
+ * 관련 정책: #26, #62, #67 (월별 증빙·지급 잠금·LEGACY 원본 보존). 오류·예외는 호출자에게 전달하며 접근 범위를 넓혀 해결하지 않는다.
+ */
 import 'server-only';
 import { expenseBatchPages } from './batch-pages';
 import { notFound } from 'next/navigation';
@@ -8,13 +23,16 @@ import { can } from '../permissions';
 import { editable } from './validation';
 type ExpenseClient=Awaited<ReturnType<typeof employeeClient>>;
 import { CARD_COLUMNS, type PaymentCard, ATTACHMENT_COLUMNS, CLAIM_COLUMNS, ITEM_COLUMNS, VEHICLE_COLUMNS, type Attachment, type Attendee, type Claim, type Item, type Vehicle } from './types';
+/** expenseRows: 인증된 요청의 저장 데이터를 조회해 화면에 필요한 범위로 반환한다. 조회 실패를 임의 데이터로 대체하지 않는다. 관련 변경은 #26, #62, #67 (월별 증빙·지급 잠금·LEGACY 원본 보존) 및 호출부 테스트와 함께 확인한다. */
 export async function expenseRows<T>(table:string,columns:string,filters:Record<string,string>={}) {
  return rowsWithClient<T>(await employeeClient(),table,columns,filters);
 }
+/** rowsWithClient: 인증된 요청의 저장 데이터를 조회해 화면에 필요한 범위로 반환한다. 조회 실패를 임의 데이터로 대체하지 않는다. 관련 변경은 #26, #62, #67 (월별 증빙·지급 잠금·LEGACY 원본 보존) 및 호출부 테스트와 함께 확인한다. */
 async function rowsWithClient<T>(client:ExpenseClient,table:string,columns:string,filters:Record<string,string>={}) {
  const rows:T[]=[];
  for(let offset=0;;offset+=500){let request=client.from(table).select(columns).order(table==='expense_attendee'||table==='vehicle_travel_detail'?'item_id':'id').range(offset,offset+499);for(const [key,value]of Object.entries(filters))request=request.eq(key,value);const {data,error}=await request;if(error)throw new Error('Expense service unavailable');rows.push(...data as T[]);if(data.length<500)return rows;}
 }
+/** relatedRows: 인증된 요청의 저장 데이터를 조회해 화면에 필요한 범위로 반환한다. 조회 실패를 임의 데이터로 대체하지 않는다. 관련 변경은 #26, #62, #67 (월별 증빙·지급 잠금·LEGACY 원본 보존) 및 호출부 테스트와 함께 확인한다. */
 async function relatedRows<T>(table:string,columns:string,key:'item_id'|'claim_id',ids:string[],client?:ExpenseClient) {
  const db=client||await employeeClient();
  return expenseBatchPages<T>(ids,async(batch,from,to)=>{
@@ -25,9 +43,11 @@ async function relatedRows<T>(table:string,columns:string,key:'item_id'|'claim_i
   if(error)throw new Error('Expense detail unavailable');return data as T[];
  });
 }
+/** children: 인증된 요청의 저장 데이터를 조회해 화면에 필요한 범위로 반환한다. 조회 실패를 임의 데이터로 대체하지 않는다. 관련 변경은 #26, #62, #67 (월별 증빙·지급 잠금·LEGACY 원본 보존) 및 호출부 테스트와 함께 확인한다. */
 async function children<T>(table:'expense_attendee'|'vehicle_travel_detail',columns:string,ids:string[]) {
  return relatedRows<T>(table,columns,'item_id',ids);
 }
+/** expenseData: 인증된 요청의 저장 데이터를 조회해 화면에 필요한 범위로 반환한다. 조회 실패를 임의 데이터로 대체하지 않는다. 관련 변경은 #26, #62, #67 (월별 증빙·지급 잠금·LEGACY 원본 보존) 및 호출부 테스트와 함께 확인한다. */
 export async function expenseData(admin=false,scope:{month?:string;employee?:string;attachments?:boolean;vehicles?:boolean}={}) {
  const principal=await requireCapability(admin?'EXPENSE_MANAGE':'EMPLOYEE_ACCESS');
  const selfId=await currentEmployeeId(),filters:Record<string,string>={};
@@ -49,11 +69,13 @@ export async function expenseData(admin=false,scope:{month?:string;employee?:str
  for(const item of items){item.attendees=grouped.get(item.id)||[];if(scope.vehicles)item.vehicle=vehicleMap.get(item.id);}
  return {principal,selfId,claims,items,attachments};
 }
+/** expenseDetail: 인증된 요청의 저장 데이터를 조회해 화면에 필요한 범위로 반환한다. 조회 실패를 임의 데이터로 대체하지 않는다. 관련 변경은 #26, #62, #67 (월별 증빙·지급 잠금·LEGACY 원본 보존) 및 호출부 테스트와 함께 확인한다. */
 export async function expenseDetail(id:string,admin=false) {
  const principal=await requireCapability(admin?'EXPENSE_MANAGE':'EMPLOYEE_ACCESS');
  if(admin&&!can(principal,'EXPENSE_MANAGE'))notFound();
  return detailWithClient(await employeeClient(),await currentEmployeeId(),id,admin);
 }
+/** detailWithClient: 인증된 요청의 저장 데이터를 조회해 화면에 필요한 범위로 반환한다. 조회 실패를 임의 데이터로 대체하지 않는다. 관련 변경은 #26, #62, #67 (월별 증빙·지급 잠금·LEGACY 원본 보존) 및 호출부 테스트와 함께 확인한다. */
 async function detailWithClient(client:ExpenseClient,selfId:string|null,id:string,admin=false) {
  if(!isUuid(id))notFound();
  const claims=await rowsWithClient<Claim>(client,'expense_claim',CLAIM_COLUMNS,{id});const claim=claims[0];
@@ -65,6 +87,7 @@ async function detailWithClient(client:ExpenseClient,selfId:string|null,id:strin
 }
 // A new server-local closure per action; never cached or accepted from the caller.
 // RLS and mutation RPCs still recheck current membership, ownership and lock/version.
+/** expenseMutationSession: 인증된 요청의 저장 데이터를 조회해 화면에 필요한 범위로 반환한다. 조회 실패를 임의 데이터로 대체하지 않는다. 관련 변경은 #26, #62, #67 (월별 증빙·지급 잠금·LEGACY 원본 보존) 및 호출부 테스트와 함께 확인한다. */
 export async function expenseMutationSession() {
  await requireCapability('EMPLOYEE_ACCESS');
  const client=await employeeClient();
@@ -83,6 +106,7 @@ export async function expenseMutationSession() {
   detail:async(id:string)=>detailWithClient(client,await employee(),id),
  };
 }
+/** expenseOptions: 인증된 요청의 저장 데이터를 조회해 화면에 필요한 범위로 반환한다. 조회 실패를 임의 데이터로 대체하지 않는다. 관련 변경은 #26, #62, #67 (월별 증빙·지급 잠금·LEGACY 원본 보존) 및 호출부 테스트와 함께 확인한다. */
 export async function expenseOptions() {
  await requireCapability('EMPLOYEE_ACCESS');const client=await employeeClient();
  const [selfId,employees,accountResult]=await Promise.all([
@@ -96,6 +120,7 @@ export async function expenseOptions() {
  return {employees,projects:projects as {id:string;name:string}[],accounts:accountResult.data.map(a=>a.name as string),selfId};
 }
 
+/** ownPaymentCards: 인증된 요청의 저장 데이터를 조회해 화면에 필요한 범위로 반환한다. 조회 실패를 임의 데이터로 대체하지 않는다. 관련 변경은 #26, #62, #67 (월별 증빙·지급 잠금·LEGACY 원본 보존) 및 호출부 테스트와 함께 확인한다. */
 export async function ownPaymentCards():Promise<PaymentCard[]> {
  await requireCapability('EMPLOYEE_ACCESS');
  const self=await currentEmployeeId();
@@ -103,6 +128,7 @@ export async function ownPaymentCards():Promise<PaymentCard[]> {
  return expenseRows<PaymentCard>('expense_payment_card',CARD_COLUMNS,{employee_id:self});
 }
 
+/** ownRoutePresets: 인증된 요청의 저장 데이터를 조회해 화면에 필요한 범위로 반환한다. 조회 실패를 임의 데이터로 대체하지 않는다. 관련 변경은 #26, #62, #67 (월별 증빙·지급 잠금·LEGACY 원본 보존) 및 호출부 테스트와 함께 확인한다. */
 export async function ownRoutePresets(){
  await requireCapability('EMPLOYEE_ACCESS');
  const self=await currentEmployeeId();
@@ -110,6 +136,7 @@ export async function ownRoutePresets(){
  return expenseRows<import('./routes').RoutePreset>('expense_route_preset','id,employee_id,origin,destination,alias,fuel_amount,toll_amount,active,version',{employee_id:self});
 }
 
+/** expenseMigrationBatches: 인증된 요청의 저장 데이터를 조회해 화면에 필요한 범위로 반환한다. 조회 실패를 임의 데이터로 대체하지 않는다. 관련 변경은 #26, #62, #67 (월별 증빙·지급 잠금·LEGACY 원본 보존) 및 호출부 테스트와 함께 확인한다. */
 export async function expenseMigrationBatches(){
  await requireCapability('EXPENSE_MANAGE');
  return expenseRows<{id:string;source_hash:string;applied_at:string;rolled_back_at:string|null;reason:string}>('expense_migration_batch','id,source_hash,applied_at,rolled_back_at,reason');

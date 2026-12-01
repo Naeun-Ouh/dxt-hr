@@ -1,3 +1,18 @@
+/**
+ * [최종 사용자 리뷰 안내]
+ * 파일 목적·업무: 근로계약·본인 서명·회사 직인.
+ * 입력: 컴포넌트 인자와 사용자의 폼·검색·선택. 출력: 화면과 업무 요청; 실제 저장 권한은 서버에서 재검사.
+ * 회사 정책: docs/BUSINESS_RULES.md 및 기존 파일의 Issue 근거를 적용. 미확정 값을 실제 원본/승인으로 간주하지 않음.
+ * 데이터 연결: 직접 호출 current_employee_id.
+ * 권한·보안: 이 파일의 표시·타입·설정만으로 권한을 부여하지 않는다. 서버 검사와 DB 행 격리를 유지한다.
+ * 예외 처리: 누락·잘못된 값의 처리는 아래 검증/오류 분기를 따른다. 비밀정보를 오류 메시지나 로그에 추가하지 않는다.
+ * 변경 시 영향: EmployeeContractTab, ContractsScreen의 호출부·표시/저장 형식와 관련 테스트를 함께 확인. SQL/원본 이력은 별도 설명 문서와 대조.
+ */
+/**
+ * [업무 안내 · Issue #67]
+ * 근로계약·본인 서명·회사 직인: 허용된 업무 데이터로 화면과 입력을 구성한다. 화면에 숨기는 것만으로 접근을 허용하거나 차단하지 않는다.
+ * 관련 정책: #35, #67 및 docs/PERMISSIONS.md. 오류·예외는 호출자에게 전달하며 접근 범위를 넓혀 해결하지 않는다.
+ */
 import {seoulDate,overdue} from '@/lib/contracts/register';
 import { DisclosurePanel } from '@/components/ui/workspace';
 import { ContractRegister } from './register';
@@ -11,15 +26,20 @@ import { employeeClient,organizations } from '@/lib/employees/data';
 import { readRows } from '@/lib/operations/data';
 import { STATUS_LABELS,seoulTime,type Contract,type ContractStatus } from '@/lib/contracts/types';
 import { ContractControl,ContractCreate,ContractRevision,TemplateCreate,ContractViewed,ContractDueDate } from './forms';
+/** Status: 허용된 업무 데이터로 화면과 입력을 구성한다. 화면에 숨기는 것만으로 접근을 허용하거나 차단하지 않는다. 관련 변경은 #35, #67 및 docs/PERMISSIONS.md 및 호출부 테스트와 함께 확인한다. */
 function Status({status}:{status:ContractStatus}){return <StatusTag status={status}>{STATUS_LABELS[status]}</StatusTag>;}
+/** ContractTable: 허용된 업무 데이터로 화면과 입력을 구성한다. 화면에 숨기는 것만으로 접근을 허용하거나 차단하지 않는다. 관련 변경은 #35, #67 및 docs/PERMISSIONS.md 및 호출부 테스트와 함께 확인한다. */
 function ContractTable({rows,admin}:{rows:Contract[];admin:boolean}){return <section className="employee-table-container"><div className="table-scroll"><table className="employee-table"><thead><tr><th>직원 / 이메일</th><th>상태</th><th>버전</th><th>생성일 (서울)</th><th>다음 단계</th></tr></thead><tbody>{rows.map(c=><tr key={c.id}><td><strong>{c.employee_snapshot.name}</strong><small className="contract-email">{c.employee_snapshot.email}</small></td><td><Status status={c.status}/></td><td>v{c.current_version}</td><td>{seoulTime(c.created_at)}</td><td><Link className="text-link" href={`${admin?'/admin/contracts':'/contracts/me'}/${c.id}`}>{c.status==='DRAFT'||c.status==='READY_TO_SEND'?'발송 전 검토':c.status==='COMPLETED'?'완료 문서 보기':'상세 보기'} →</Link></td></tr>)}</tbody></table></div>{!rows.length&&<p className="table-empty">등록된 근로계약이 없습니다.</p>}</section>;}
+/** EmployeeContractTab: 허용된 업무 데이터로 화면과 입력을 구성한다. 화면에 숨기는 것만으로 접근을 허용하거나 차단하지 않는다. 관련 변경은 #35, #67 및 docs/PERMISSIONS.md 및 호출부 테스트와 함께 확인한다. */
 export async function EmployeeContractTab({id,principal}:{id:string;principal:Principal}){const own=(await (await employeeClient()).rpc('current_employee_id')).data===id;const admin=can(principal,'EMPLOYMENT_CONTRACT_MANAGE');if(!own&&!admin)notFound();return <ContractTable rows={await contractList(admin,id)} admin={admin}/>;}
+/** Stepper: 허용된 업무 데이터로 화면과 입력을 구성한다. 화면에 숨기는 것만으로 접근을 허용하거나 차단하지 않는다. 관련 변경은 #35, #67 및 docs/PERMISSIONS.md 및 호출부 테스트와 함께 확인한다. */
 function Stepper({c}:{c:Contract}){
  const stage=c.completed_at?4:c.employee_signed_at?3:c.sent_at?2:c.status==='READY_TO_SEND'?1:0;
  const terminal=c.status==='CANCELLED'||c.status==='DECLINED';
  return <ol className="contract-stepper" aria-label="계약 진행 단계">{['초안 작성','발송 준비','서명 요청','직원 서명','보관 완료'].map((label,i)=><li key={label} className={i<stage?'done':i===stage?'current':''} aria-current={!terminal&&i===stage?'step':undefined}><span>{i<stage?'✓':i+1}</span><strong>{label}</strong></li>)}</ol>;
 }
 const eventLabels:Record<string,string>={CREATED:'계약 생성',REVISED:'새 버전 작성',READY_TO_SEND:'발송 준비',SENT:'서명 요청',VIEWED:'직원 열람',EMPLOYEE_SIGNED:'직원 서명',COMPANY_SIGNED:'회사 서명',COMPLETED:'PDF 보관 완료',CANCELLED:'계약 취소',DECLINED:'서명 거절',DUE_DATE_UPDATED:'서명 기한 변경'};
+/** ContractsScreen: 허용된 업무 데이터로 화면과 입력을 구성한다. 화면에 숨기는 것만으로 접근을 허용하거나 차단하지 않는다. 관련 변경은 #35, #67 및 docs/PERMISSIONS.md 및 호출부 테스트와 함께 확인한다. */
 export async function ContractsScreen({admin=false,id,principal}:{admin?:boolean;id?:string;principal:Principal}){
  if(id){
  const {c,body,version,signatures,events,own,privateAccess,reason}=await contractDetail(id);

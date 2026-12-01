@@ -1,3 +1,18 @@
+/**
+ * [최종 사용자 리뷰 안내]
+ * 파일 목적·업무: 휴가 신청·승인·원장·근무일.
+ * 입력: 아래 함수 인자와 호출부의 인증된 업무 요청. 출력: 반환 자료 또는 오류; 구체적 구조는 함수의 반환문/타입을 기준으로 함.
+ * 회사 정책: docs/BUSINESS_RULES.md 및 기존 파일의 Issue 근거를 적용. 미확정 값을 실제 원본/승인으로 간주하지 않음.
+ * 데이터 연결: 직접 DB 연결 명세는 없음; 아래 정의와 호출부를 함께 확인.
+ * 권한·보안: docs/PERMISSIONS.md의 호출자 범위와 서버/DB 검사를 유지한다. 오류 해결을 위해 권한을 넓히지 않는다.
+ * 예외 처리: 누락·잘못된 값의 처리는 아래 검증/오류 분기를 따른다. 비밀정보를 오류 메시지나 로그에 추가하지 않는다.
+ * 변경 시 영향: Person, Entry, Period, Proof, Evidence, Criteria, Row, Report의 호출부·표시/저장 형식와 관련 테스트를 함께 확인. SQL/원본 이력은 별도 설명 문서와 대조.
+ */
+/**
+ * [업무 안내 · Issue #67]
+ * 휴가 신청·승인·원장·근무일: 입력 자료를 업무 규칙으로 계산·검증한다. 원본이 없으면 임의의 정상값을 만들지 않는다.
+ * 관련 정책: #4, #35, #67 (원장·출근 근거·미확정 지급 금지). 오류·예외는 호출자에게 전달하며 접근 범위를 넓혀 해결하지 않는다.
+ */
 // Pure, write-free review model. Unknown evidence is never equivalent to zero.
 export type Person={id:string;name:string;department:string;hire_date:string;employment_status:string;version:number};
 export type Entry={id:string;employee_id:string;year:number;bucket:string;event_type:string;amount_delta:number;source_id:string;occurred_at:string};
@@ -7,13 +22,21 @@ export type Evidence={employeeId:string;employeeVersion:number;lastEmploymentDat
 export type Criteria={asOf:string;year:number;policyReference:string;rounding:'UNKNOWN'|'EXACT'|'CEIL_HALF'|'CEIL_DAY';evidence:Evidence[]};
 export type Row={employee:Person;tenure:number;periods:Period[];proofs:Proof[];annualBase:number|null;addition:number|null;candidate:number|null;newDays:number|null;statutoryTotal:number|null;fiscalTotal:number|null;difference:number|null;recorded:{granted:number;used:number;remaining:number;substitute:number;carryover:number;targetAdjustments:number};blockers:string[];excluded:boolean};
 export type Report={evidenceThrough:string;asOf:string;year:number;rows:Row[];applyAuthorized:false;policyReference:string;rounding:Criteria['rounding'];inputSnapshot:Criteria;warnings:string[]};
+/** iso: 입력 자료를 업무 규칙으로 계산·검증한다. 원본이 없으면 임의의 정상값을 만들지 않는다. 관련 변경은 #4, #35, #67 (원장·출근 근거·미확정 지급 금지) 및 호출부 테스트와 함께 확인한다. */
 const iso=(d:Date)=>d.toISOString().slice(0,10);
+/** validDay: 입력 자료를 업무 규칙으로 계산·검증한다. 원본이 없으면 임의의 정상값을 만들지 않는다. 관련 변경은 #4, #35, #67 (원장·출근 근거·미확정 지급 금지) 및 호출부 테스트와 함께 확인한다. */
 export function validDay(s:string){return /^\d{4}-\d{2}-\d{2}$/.test(s)&&Number(s.slice(0,4))>=1900&&Number(s.slice(0,4))<=2100&&Number.isFinite(Date.parse(s+'T00:00:00Z'))&&iso(new Date(s+'T00:00:00Z'))===s;}
+/** monthAfter: 입력 자료를 업무 규칙으로 계산·검증한다. 원본이 없으면 임의의 정상값을 만들지 않는다. 관련 변경은 #4, #35, #67 (원장·출근 근거·미확정 지급 금지) 및 호출부 테스트와 함께 확인한다. */
 export const monthAfter=(s:string)=>plus(s,1);
+/** before: 입력 자료를 업무 규칙으로 계산·검증한다. 원본이 없으면 임의의 정상값을 만들지 않는다. 관련 변경은 #4, #35, #67 (원장·출근 근거·미확정 지급 금지) 및 호출부 테스트와 함께 확인한다. */
 const before=(s:string)=>iso(new Date(Date.parse(s+'T00:00:00Z')-86400000));
+/** plus: 입력 자료를 업무 규칙으로 계산·검증한다. 원본이 없으면 임의의 정상값을 만들지 않는다. 관련 변경은 #4, #35, #67 (원장·출근 근거·미확정 지급 금지) 및 호출부 테스트와 함께 확인한다. */
 function plus(s:string,months:number){const d=new Date(s+'T00:00:00Z'),day=d.getUTCDate();d.setUTCDate(1);d.setUTCMonth(d.getUTCMonth()+months);const last=new Date(Date.UTC(d.getUTCFullYear(),d.getUTCMonth()+1,0)).getUTCDate();d.setUTCDate(Math.min(day,last));return iso(d);}
+/** tenure: 입력 자료를 업무 규칙으로 계산·검증한다. 원본이 없으면 임의의 정상값을 만들지 않는다. 관련 변경은 #4, #35, #67 (원장·출근 근거·미확정 지급 금지) 및 호출부 테스트와 함께 확인한다. */
 export function tenure(hire:string,asOf:string){let y=Number(asOf.slice(0,4))-Number(hire.slice(0,4));if(plus(hire,y*12)>asOf)y--;return Math.max(0,y);}
+/** annualDays: 입력 자료를 업무 규칙으로 계산·검증한다. 원본이 없으면 임의의 정상값을 만들지 않는다. 관련 변경은 #4, #35, #67 (원장·출근 근거·미확정 지급 금지) 및 호출부 테스트와 함께 확인한다. */
 export const annualDays=(years:number)=>Math.min(25,15+Math.max(0,Math.floor((years-1)/2)));
+/** requiredPeriods: 입력 자료를 업무 규칙으로 계산·검증한다. 원본이 없으면 임의의 정상값을 만들지 않는다. 관련 변경은 #4, #35, #67 (원장·출근 근거·미확정 지급 금지) 및 호출부 테스트와 함께 확인한다. */
 export function requiredPeriods(hire:string,asOf:string,year:number):Period[]{
  if(!validDay(hire)||!validDay(asOf)||hire>asOf)return [];
  const periods:Period[]=[];
@@ -23,8 +46,11 @@ export function requiredPeriods(hire:string,asOf:string,year:number):Period[]{
  if(start<=end)periods.push({key:`FISCAL:${start}:${end}`,start,end,grantDate:`${year}-01-01`,kind:'FISCAL',years:tenure(hire,`${year}-01-01`)});
  return periods;
 }
+/** blankEvidence: 입력 자료를 업무 규칙으로 계산·검증한다. 원본이 없으면 임의의 정상값을 만들지 않는다. 관련 변경은 #4, #35, #67 (원장·출근 근거·미확정 지급 금지) 및 호출부 테스트와 함께 확인한다. */
 export function blankEvidence(p:Person):Evidence{return {employeeId:p.id,employeeVersion:p.version,lastEmploymentDate:'',employmentSource:'',applicability:'UNKNOWN',applicabilitySource:'',periods:[],prorationNumerator:null,prorationDenominator:null,prorationSource:'',reconciliationSource:'',priorFiscalGranted:null,alreadyGranted:null};}
+/** round: 입력 자료를 업무 규칙으로 계산·검증한다. 원본이 없으면 임의의 정상값을 만들지 않는다. 관련 변경은 #4, #35, #67 (원장·출근 근거·미확정 지급 금지) 및 호출부 테스트와 함께 확인한다. */
 const round=(v:number,r:Criteria['rounding'])=>r==='CEIL_HALF'?Math.ceil(v*2)/2:r==='CEIL_DAY'?Math.ceil(v):v;
+/** simulate: 입력 자료를 업무 규칙으로 계산·검증한다. 원본이 없으면 임의의 정상값을 만들지 않는다. 관련 변경은 #4, #35, #67 (원장·출근 근거·미확정 지급 금지) 및 호출부 테스트와 함께 확인한다. */
 export function simulate(people:Person[],ledger:Entry[],criteria:Criteria,evidenceThrough=new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Seoul',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date())):Report{
  if(!validDay(evidenceThrough)||!validDay(criteria.asOf)||!Number.isInteger(criteria.year)||criteria.year<2000||criteria.year>2100||criteria.asOf.slice(0,4)!==String(criteria.year)||criteria.evidence.length>500||new Set(criteria.evidence.map(e=>e.employeeId)).size!==criteria.evidence.length)throw new Error('INVALID_CRITERIA');
  if(new Set(people.map(p=>p.id)).size!==people.length||criteria.evidence.some(e=>!people.some(p=>p.id===e.employeeId)))throw new Error('INVALID_EMPLOYEE');

@@ -1,3 +1,18 @@
+/**
+ * [최종 사용자 리뷰 안내]
+ * 파일 목적·업무: 애플리케이션 실행과 통합 검증.
+ * 입력: 각 테스트의 가상 계정·원본·날짜·금액. 출력: 기대값/거부 결과의 비교와 실패 위치.
+ * 회사 정책: docs/BUSINESS_RULES.md 및 기존 파일의 Issue 근거를 적용. 미확정 값을 실제 원본/승인으로 간주하지 않음.
+ * 데이터 연결: 참조 모듈 node:test, node:assert/strict, node:fs, node:crypto, ./leave-fixture, ./domain-fixture.
+ * 권한·보안: 거부되어야 할 입력도 검증한다. 합성 테스트 성공은 실제 계정 권한 부여가 아니다.
+ * 예외 처리: 거부·경계값은 테스트별 기대값으로 판정; 실패를 무시하거나 기대값을 임의 완화하지 않는다.
+ * 변경 시 영향: 이 파일을 읽거나 실행하는 호출부와 관련 테스트를 함께 확인. SQL/원본 이력은 별도 설명 문서와 대조.
+ */
+/**
+ * [업무 안내 · Issue #67]
+ * 애플리케이션 실행과 통합 검증: 가상 입력의 정상 결과와 권한·오류 결과를 비교한다. 운영 원본이나 실제 지급을 사용하지 않는다.
+ * 관련 정책: #35, #67 및 docs/PERMISSIONS.md. 오류·예외는 호출자에게 전달하며 접근 범위를 넓혀 해결하지 않는다.
+ */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -6,7 +21,9 @@ import {leaveDatabase} from './leave-fixture';
 import {asUser,personId} from './domain-fixture';
 import {colleagueId,secondProjectId,projectId} from './project-fixture';
 import {indicativeDays,minuteValue} from '../src/lib/leave/weekend';
+/** database: 가상 입력의 정상 결과와 권한·오류 결과를 비교한다. 운영 원본이나 실제 지급을 사용하지 않는다. 관련 변경은 #35, #67 및 docs/PERMISSIONS.md 및 호출부 테스트와 함께 확인한다. */
 async function database(){const db=await leaveDatabase();await db.exec(readFileSync('supabase/migrations/20261125133519_weekend_work_evidence.sql','utf8'));return db;}
+/** submit: 가상 입력의 정상 결과와 권한·오류 결과를 비교한다. 운영 원본이나 실제 지급을 사용하지 않는다. 관련 변경은 #35, #67 및 docs/PERMISSIONS.md 및 호출부 테스트와 함께 확인한다. */
 const submit=(db:Awaited<ReturnType<typeof database>>,role='employee',id=randomUUID(),day='2026-10-03',start=540,end=1080,pause=60,project:string|null=null)=>asUser(db,role,tx=>tx.query('select submit_weekend_work($1,$2,$3,$4,$5,$6,$7)',[id,day,start,end,pause,project,'TEST weekend evidence']));
 test('weekend evidence freezes minutes, keeps pending until review, replay emits once and never grants leave',async()=>{const db=await database();try{const id=randomUUID(),before=await db.query('select count(*) n from leave_ledger');await submit(db,'employee',id);await submit(db,'employee',id);const r=await db.query('select status,net_minutes,indicative_days from weekend_work where id=$1',[id]);assert.deepEqual(r.rows,[{status:'PENDING',net_minutes:480,indicative_days:'1.0'}]);await asUser(db,'leader',tx=>tx.query("select decide_weekend_work($1,1,'APPROVED')",[id]));await asUser(db,'leader',tx=>tx.query("select decide_weekend_work($1,1,'APPROVED')",[id]));assert.equal((await db.query<{n:number}>('select count(*) n from weekend_work_event')).rows[0].n,2);assert.deepEqual((await db.query('select count(*) n from leave_ledger')).rows,before.rows);await assert.rejects(()=>asUser(db,'employee',tx=>tx.query("select decide_weekend_work($1,2,'CANCELLED')",[id])));await assert.rejects(()=>db.query("update weekend_work set reason='rewrite' where id=$1",[id]));await assert.rejects(()=>db.query('delete from weekend_work_event where work_id=$1',[id]));}finally{await db.close();}});
 test('RLS denies cross-user evidence and events; forged RPCs, specialists, leader self-review and stale decisions fail',async()=>{const db=await database();try{const a=randomUUID(),b=randomUUID(),leader=randomUUID(),outside=randomUUID();await submit(db,'employee',a);await submit(db,'expense',b);await submit(db,'leader',leader);await submit(db,'it',outside);assert.equal((await asUser(db,'leader',tx=>tx.query('select * from weekend_work where id=$1',[outside]))).rows.length,0);await assert.rejects(()=>asUser(db,'leader',tx=>tx.query("select decide_weekend_work($1,1,'APPROVED')",[outside])));assert.equal((await asUser(db,'employee',tx=>tx.query('select * from weekend_work where id=$1',[b]))).rows.length,0);assert.equal((await asUser(db,'employee',tx=>tx.query('select * from weekend_work_event where work_id=$1',[b]))).rows.length,0);for(const role of ['employee','expense','it'])await assert.rejects(()=>asUser(db,role,tx=>tx.query("select decide_weekend_work($1,1,'APPROVED')",[a])));await assert.rejects(()=>asUser(db,'employee',tx=>tx.query("select decide_weekend_work($1,1,'CANCELLED')",[b])));await assert.rejects(()=>submit(db,'employee',b));for(const role of ['leader','admin','ceo'])await assert.rejects(()=>asUser(db,role,tx=>tx.query("select decide_weekend_work($1,1,'APPROVED')",[leader])));await assert.rejects(()=>asUser(db,'leader',tx=>tx.query("select decide_weekend_work($1,9,'APPROVED')",[a])));await asUser(db,'admin',tx=>tx.query("select decide_weekend_work($1,1,'REJECTED')",[a]));await assert.rejects(()=>asUser(db,'employee',tx=>tx.query("update weekend_work set employee_id=$1 where id=$2",[colleagueId,a])));await assert.rejects(()=>asUser(db,'employee',tx=>tx.query("insert into weekend_work_event(work_id,action,actor_id) values($1,'APPROVED',auth.uid())",[b])));}finally{await db.close();}});

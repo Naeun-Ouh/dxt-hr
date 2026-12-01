@@ -1,3 +1,18 @@
+/**
+ * [최종 사용자 리뷰 안내]
+ * 파일 목적·업무: 애플리케이션 실행과 통합 검증.
+ * 입력: 각 테스트의 가상 계정·원본·날짜·금액. 출력: 기대값/거부 결과의 비교와 실패 위치.
+ * 회사 정책: docs/BUSINESS_RULES.md 및 기존 파일의 Issue 근거를 적용. 미확정 값을 실제 원본/승인으로 간주하지 않음.
+ * 데이터 연결: 참조 모듈 node:test, node:assert/strict, node:fs, node:crypto, exceljs, ./project-fixture.
+ * 권한·보안: 거부되어야 할 입력도 검증한다. 합성 테스트 성공은 실제 계정 권한 부여가 아니다.
+ * 예외 처리: 거부·경계값은 테스트별 기대값으로 판정; 실패를 무시하거나 기대값을 임의 완화하지 않는다.
+ * 변경 시 영향: 이 파일을 읽거나 실행하는 호출부와 관련 테스트를 함께 확인. SQL/원본 이력은 별도 설명 문서와 대조.
+ */
+/**
+ * [업무 안내 · Issue #67]
+ * 애플리케이션 실행과 통합 검증: 가상 입력의 정상 결과와 권한·오류 결과를 비교한다. 운영 원본이나 실제 지급을 사용하지 않는다.
+ * 관련 정책: #63, #35, #67 (공식 투입과 개인 Career 독립). 오류·예외는 호출자에게 전달하며 접근 범위를 넓혀 해결하지 않는다.
+ */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -7,8 +22,11 @@ import {projectDatabase,projectId,assignmentId,secondProjectId} from './project-
 import {asUser} from './domain-fixture';
 import {contractSummary,validateCommercial,sumAmounts,type ContractRow,type MonthRow} from '../src/lib/projects/commercial';
 import {commercialWorkbook,previewCommercialWorkbook} from '../src/lib/projects/commercial-excel';
+/** contract: 가상 입력의 정상 결과와 권한·오류 결과를 비교한다. 운영 원본이나 실제 지급을 사용하지 않는다. 관련 변경은 #63, #35, #67 (공식 투입과 개인 Career 독립) 및 호출부 테스트와 함께 확인한다. */
 const contract=(patch:Partial<ContractRow>={}):ContractRow=>({id:randomUUID(),version:0,title:'합성 계약',contract_date:'2026-11-30',amount:'100.25',currency:'KRW',vat:'EXCLUDED',verification:'VERIFIED',reference:'합성 확인 근거',...patch});
+/** month: 가상 입력의 정상 결과와 권한·오류 결과를 비교한다. 운영 원본이나 실제 지급을 사용하지 않는다. 관련 변경은 #63, #35, #67 (공식 투입과 개인 Career 독립) 및 호출부 테스트와 함께 확인한다. */
 const month=(patch:Partial<MonthRow>={}):MonthRow=>({id:randomUUID(),version:0,assignment_id:assignmentId,month:'2026-06-01',mm:'0.125',amount:null,currency:null,vat:'UNKNOWN',reference:null,...patch});
+/** dbFixture: 가상 입력의 정상 결과와 권한·오류 결과를 비교한다. 운영 원본이나 실제 지급을 사용하지 않는다. 관련 변경은 #63, #35, #67 (공식 투입과 개인 Career 독립) 및 호출부 테스트와 함께 확인한다. */
 async function dbFixture(){const db=await projectDatabase();await db.exec(`create schema storage;create table storage.buckets(id text primary key,name text,public boolean,file_size_limit bigint,allowed_mime_types text[]);create table storage.objects(id uuid primary key default gen_random_uuid(),bucket_id text references storage.buckets(id),name text,metadata jsonb);alter table storage.objects enable row level security;grant usage on schema storage to authenticated,anon;grant select,insert,update,delete on storage.objects to authenticated,anon;`);for(const path of ['20261130023630_project_career_access.sql','20261130023814_project_commercial_workspace.sql','20261130031901_project_document_verified_finalize.sql'])await db.exec(readFileSync('supabase/migrations/'+path,'utf8'));return db;}
 test('commercial nullable values, exact sums and year grouping never infer revenue or combine currency/VAT',()=>{
  assert.equal(sumAmounts(['0.1','0.2',null,'999999999999.99']),'1000000000000.29');

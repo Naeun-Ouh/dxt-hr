@@ -1,3 +1,18 @@
+/**
+ * [최종 사용자 리뷰 안내]
+ * 파일 목적·업무: 원본 보존과 데이터 이관 후보 검토.
+ * 입력: 아래 함수 인자와 호출부의 인증된 업무 요청. 출력: 반환 자료 또는 오류; 구체적 구조는 함수의 반환문/타입을 기준으로 함.
+ * 회사 정책: docs/BUSINESS_RULES.md 및 기존 파일의 Issue 근거를 적용. 미확정 값을 실제 원본/승인으로 간주하지 않음.
+ * 데이터 연결: 참조 모듈 node:crypto, ../assets/validation, ../employees/validation, ../expenses/validation, ../expenses/workbook, ../expenses/types.
+ * 권한·보안: docs/PERMISSIONS.md의 호출자 범위와 서버/DB 검사를 유지한다. 오류 해결을 위해 권한을 넓히지 않는다.
+ * 예외 처리: 누락·잘못된 값의 처리는 아래 검증/오류 분기를 따른다. 비밀정보를 오류 메시지나 로그에 추가하지 않는다.
+ * 변경 시 영향: sha256, SourceRow, Mapping, Diagnostic, readMapping, readRows, workbookRows, dryRun의 호출부·표시/저장 형식와 관련 테스트를 함께 확인. SQL/원본 이력은 별도 설명 문서와 대조.
+ */
+/**
+ * [업무 안내 · Issue #67]
+ * 원본 보존과 데이터 이관 후보 검토: 공통 형식·설정·표현을 제공한다. 변경 시 호출 화면과 회귀 테스트의 호환성을 확인한다.
+ * 관련 정책: #35, #67 및 docs/PERMISSIONS.md. 오류·예외는 호출자에게 전달하며 접근 범위를 넓혀 해결하지 않는다.
+ */
 import { createHash } from 'node:crypto';
 import { assetInput } from '../assets/validation';
 import { isUuid, validDate } from '../employees/validation';
@@ -6,7 +21,9 @@ import { parseWorkbook } from '../expenses/workbook';
 import type { ItemInput } from '../expenses/types';
 
 /** Offline review artifacts only: deliberately no database/storage/auth client. */
+/** sha256: 공통 형식·설정·표현을 제공한다. 변경 시 호출 화면과 회귀 테스트의 호환성을 확인한다. 관련 변경은 #35, #67 및 docs/PERMISSIONS.md 및 호출부 테스트와 함께 확인한다. */
 export const sha256 = (value: string | Buffer) => createHash('sha256').update(value).digest('hex');
+/** canonical: 공통 형식·설정·표현을 제공한다. 변경 시 호출 화면과 회귀 테스트의 호환성을 확인한다. 관련 변경은 #35, #67 및 docs/PERMISSIONS.md 및 호출부 테스트와 함께 확인한다. */
 function canonical(value: unknown): string {
  if (Array.isArray(value)) return `[${value.map(canonical).join(',')}]`;
  if (value && typeof value === 'object') return `{${Object.entries(value).sort(([a],[b])=>a.localeCompare(b,'en')).map(([k,v])=>`${JSON.stringify(k)}:${canonical(v)}`).join(',')}}`;
@@ -21,12 +38,19 @@ export type Mapping = {
  workbook?:{month:string;vehicleDate:string;rows:Record<string,{key:string;employeeKey:string}>;attendees:{key:string;email:string}[]};
 };
 export type Diagnostic = {severity:'ERROR'|'WARNING';code:string;rowKey?:string};
+/** fail: 공통 형식·설정·표현을 제공한다. 변경 시 호출 화면과 회귀 테스트의 호환성을 확인한다. 관련 변경은 #35, #67 및 docs/PERMISSIONS.md 및 호출부 테스트와 함께 확인한다. */
 const fail=()=>{throw new Error('INVALID_INPUT');};
+/** object: 공통 형식·설정·표현을 제공한다. 변경 시 호출 화면과 회귀 테스트의 호환성을 확인한다. 관련 변경은 #35, #67 및 docs/PERMISSIONS.md 및 호출부 테스트와 함께 확인한다. */
 function object(v:unknown): v is Record<string,unknown> { return !!v&&typeof v==='object'&&!Array.isArray(v); }
+/** string: 공통 형식·설정·표현을 제공한다. 변경 시 호출 화면과 회귀 테스트의 호환성을 확인한다. 관련 변경은 #35, #67 및 docs/PERMISSIONS.md 및 호출부 테스트와 함께 확인한다. */
 function string(v:unknown,max=200):v is string {return typeof v==='string'&&v.trim().length>0&&v.length<=max;}
+/** integer: 공통 형식·설정·표현을 제공한다. 변경 시 호출 화면과 회귀 테스트의 호환성을 확인한다. 관련 변경은 #35, #67 및 docs/PERMISSIONS.md 및 호출부 테스트와 함께 확인한다. */
 function integer(v:unknown):v is number {return Number.isSafeInteger(v)&&Number(v)>=0;}
+/** location: 공통 형식·설정·표현을 제공한다. 변경 시 호출 화면과 회귀 테스트의 호환성을 확인한다. 관련 변경은 #35, #67 및 docs/PERMISSIONS.md 및 호출부 테스트와 함께 확인한다. */
 function location(v:Record<string,unknown>) {return string(v.key)&&string(v.sheet)&&integer(v.row)&&v.row>0;}
+/** keys: 공통 형식·설정·표현을 제공한다. 변경 시 호출 화면과 회귀 테스트의 호환성을 확인한다. 관련 변경은 #35, #67 및 docs/PERMISSIONS.md 및 호출부 테스트와 함께 확인한다. */
 function keys(v:Record<string,unknown>,allowed:string[]) {if(Object.keys(v).some(k=>!allowed.includes(k)))fail();}
+/** readMapping: 공통 형식·설정·표현을 제공한다. 변경 시 호출 화면과 회귀 테스트의 호환성을 확인한다. 관련 변경은 #35, #67 및 docs/PERMISSIONS.md 및 호출부 테스트와 함께 확인한다. */
 export function readMapping(value:unknown):Mapping {
  if(!object(value))return fail();
  keys(value,['version','reviewedSourceSha256','asOf','employees','expected','exclusions','workbook']);
@@ -38,11 +62,13 @@ export function readMapping(value:unknown):Mapping {
  if(value.workbook!==undefined){const w=value.workbook;if(!object(w)||!string(w.month)||!validDate(`${w.month}-01`)||typeof w.vehicleDate!=='string'||!validDate(w.vehicleDate)||!w.vehicleDate.startsWith(w.month+'-')||!object(w.rows)||!Array.isArray(w.attendees))return fail();keys(w,['month','vehicleDate','rows','attendees']);for(const r of Object.values(w.rows)){if(!object(r)||!string(r.key)||!string(r.employeeKey))return fail();keys(r,['key','employeeKey']);}for(const a of w.attendees){if(!object(a)||!string(a.key)||!string(a.email))return fail();keys(a,['key','email']);}}
  return value as Mapping;
 }
+/** readRows: 공통 형식·설정·표현을 제공한다. 변경 시 호출 화면과 회귀 테스트의 호환성을 확인한다. 관련 변경은 #35, #67 및 docs/PERMISSIONS.md 및 호출부 테스트와 함께 확인한다. */
 export function readRows(value:unknown):SourceRow[] {
  if(!Array.isArray(value)||value.length>10000)return fail();
  for(const r of value){if(!object(r)||!location(r)||Boolean(r.asset)===Boolean(r.expense))return fail();keys(r,['key','sheet','row','employeeKey','asset','expense','history']);if(r.employeeKey!==undefined&&!string(r.employeeKey))return fail();if(r.asset&&!object(r.asset))return fail();if(r.expense&&!object(r.expense))return fail();if(r.history!==undefined&&(!Array.isArray(r.history)||r.history.some(h=>!object(h)||!string(h.employeeKey)||typeof h.start!=='string'||(h.end!==null&&typeof h.end!=='string'))))return fail();}
  return value as SourceRow[];
 }
+/** workbookRows: 공통 형식·설정·표현을 제공한다. 변경 시 호출 화면과 회귀 테스트의 호환성을 확인한다. 관련 변경은 #35, #67 및 docs/PERMISSIONS.md 및 호출부 테스트와 함께 확인한다. */
 export async function workbookRows(bytes:Buffer,mapping:Mapping) {
  const w=mapping.workbook;if(!w)return fail();
  const employees=w.attendees.map(a=>({id:mapping.employees[a.key]??'',name:'',company_email:a.email}));
@@ -62,6 +88,7 @@ export async function workbookRows(bytes:Buffer,mapping:Mapping) {
  for(const origin of Object.keys(w.rows))if(!origins.has(origin))diagnostics.push({severity:'ERROR',code:'MISSING_WORKBOOK_ROW',rowKey:sha256(origin)});
  return {rows,diagnostics};
 }
+/** dryRun: 공통 형식·설정·표현을 제공한다. 변경 시 호출 화면과 회귀 테스트의 호환성을 확인한다. 관련 변경은 #35, #67 및 docs/PERMISSIONS.md 및 호출부 테스트와 함께 확인한다. */
 export function dryRun(bytes:Buffer,rows:SourceRow[],mapping:Mapping,initial:Diagnostic[]=[]) {
  const sourceHash=sha256(bytes),mappingHash=sha256(canonical(mapping));
  const diagnostics:Diagnostic[]=[...initial];

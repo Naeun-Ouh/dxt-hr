@@ -1,3 +1,18 @@
+/**
+ * [최종 사용자 리뷰 안내]
+ * 파일 목적·업무: 직원이 작성하는 개인 경력과 프로필.
+ * 입력: 컴포넌트 인자와 사용자의 폼·검색·선택. 출력: 화면과 업무 요청; 실제 저장 권한은 서버에서 재검사.
+ * 회사 정책: docs/BUSINESS_RULES.md 및 기존 파일의 Issue 근거를 적용. 미확정 값을 실제 원본/승인으로 간주하지 않음.
+ * 데이터 연결: 참조 모듈 react, next/navigation, @/app/actions/career, @/lib/career/types, @/lib/career/data, @/components/ui/primitives.
+ * 권한·보안: 이 파일의 표시·타입·설정만으로 권한을 부여하지 않는다. 서버 검사와 DB 행 격리를 유지한다.
+ * 예외 처리: 누락·잘못된 값의 처리는 아래 검증/오류 분기를 따른다. 비밀정보를 오류 메시지나 로그에 추가하지 않는다.
+ * 변경 시 영향: CareerEditor, CareerSelection의 호출부·표시/저장 형식와 관련 테스트를 함께 확인. SQL/원본 이력은 별도 설명 문서와 대조.
+ */
+/**
+ * [업무 안내 · Issue #67]
+ * 직원이 작성하는 개인 경력과 프로필: 허용된 업무 데이터로 화면과 입력을 구성한다. 화면에 숨기는 것만으로 접근을 허용하거나 차단하지 않는다.
+ * 관련 정책: #63, #35, #67 (공식 투입과 개인 Career 독립). 오류·예외는 호출자에게 전달하며 접근 범위를 넓혀 해결하지 않는다.
+ */
 'use client';
 import {useState,useTransition} from 'react';
 import {useRouter} from 'next/navigation';
@@ -5,7 +20,9 @@ import {saveCareerWorkspace,requestCareerUpdate} from '@/app/actions/career';
 import {profileArrays,profileLabels,type CareerRecord,type CareerProfile} from '@/lib/career/types';
 import type {CareerPerson} from '@/lib/career/data';
 import {Button,SectionCard,Alert} from '@/components/ui/primitives';
+/** lines: 허용된 업무 데이터로 화면과 입력을 구성한다. 화면에 숨기는 것만으로 접근을 허용하거나 차단하지 않는다. 관련 변경은 #63, #35, #67 (공식 투입과 개인 Career 독립) 및 호출부 테스트와 함께 확인한다. */
 const lines=(v:string)=>v.split('\n').map(s=>s.trim()).filter(Boolean);
+/** CareerEditor: 허용된 업무 데이터로 화면과 입력을 구성한다. 화면에 숨기는 것만으로 접근을 허용하거나 차단하지 않는다. 관련 변경은 #63, #35, #67 (공식 투입과 개인 Career 독립) 및 호출부 테스트와 함께 확인한다. */
 export function CareerEditor({records,profile,projects,employeeId,create=false}:{records:CareerRecord[];profile:CareerProfile|null;projects:{id:string;name:string}[];employeeId:string;create?:boolean}){
  const router=useRouter(),[pending,start]=useTransition(),[error,setError]=useState(''),[message,setMessage]=useState('');
  const fresh=():CareerRecord=>({id:crypto.randomUUID(),employee_id:employeeId,project_id:null,prior_project_name:'',source_kind:'DXT',start_date:null,end_date:null,job_function:'',role:'',responsibilities:'',skills:[],needs_review:false,version:0});
@@ -19,6 +36,7 @@ export function CareerEditor({records,profile,projects,employeeId,create=false}:
  <SectionCard><h2>본인 확인</h2><p>업데이트 요청: {profile?.update_requested_at?new Date(profile.update_requested_at).toLocaleString('ko-KR',{timeZone:'Asia/Seoul'}):'없음'} · 확인 시각: {profile?.confirmed_at?new Date(profile.confirmed_at).toLocaleString('ko-KR',{timeZone:'Asia/Seoul'}):'미확인'}</p><Button disabled={pending||dirty||profileDirty||!profile} onClick={()=>save('confirm')}>최신 정보로 확인</Button><p>승인 절차가 아닙니다. 수정 시 확인 상태가 해제됩니다.</p></SectionCard>
  </fieldset>;
 }
+/** CareerSelection: 허용된 업무 데이터로 화면과 입력을 구성한다. 화면에 숨기는 것만으로 접근을 허용하거나 차단하지 않는다. 관련 변경은 #63, #35, #67 (공식 투입과 개인 Career 독립) 및 호출부 테스트와 함께 확인한다. */
 export function CareerSelection({people,profiles,careers,projects,canExport,canManage}:{projects:{id:string;name:string}[];people:CareerPerson[];profiles:CareerProfile[];careers:CareerRecord[];canExport:boolean;canManage:boolean}){
  const [query,setQuery]=useState(''),[selected,setSelected]=useState<string[]>([]),[selectedCareer,setSelectedCareer]=useState<string[]>([]),[message,setMessage]=useState(''),[pending,start]=useTransition();const router=useRouter();
  const list=people.filter(p=>`${p.name} ${p.title} ${p.company_email}`.toLowerCase().includes(query.toLowerCase()));

@@ -75,3 +75,7 @@ After Phase 4A is stable:
 - Figma remains UI source of truth;
 - tests must include cross-user/forged-ID negative cases;
 - advanced policy automation must not block basic usability.
+
+## 2026-12-01 최신 승인 기준
+
+초기 단계 목록보다 Issue #35와 #67 및 `FEATURE_COMPLETION_MATRIX.md`의 현재 구현/보류 구분을 우선한다. #55 연차 산정 dry-run은 통합 포함 상태이며 실제 지급 자동화가 아니다. #62/#64/#65/#66 기준 원본·Master·Career 독립성·Draft 제한을 유지한다. 전체 구축 후 자료/정책을 `OWNER_DECISIONS.md`에서 한 번에 확인하고 `OWNER_REVIEW_GUIDE.md`로 검수한다. hosted migration/Import/권한 부여/merge/배포는 별도 승인 전 수행하지 않는다.

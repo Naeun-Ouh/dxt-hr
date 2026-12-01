@@ -1,3 +1,18 @@
+/**
+ * [최종 사용자 리뷰 안내]
+ * 파일 목적·업무: 원본 보존과 데이터 이관 후보 검토.
+ * 입력: 아래 함수 인자와 호출부의 인증된 업무 요청. 출력: 반환 자료 또는 오류; 구체적 구조는 함수의 반환문/타입을 기준으로 함.
+ * 회사 정책: docs/BUSINESS_RULES.md 및 기존 파일의 Issue 근거를 적용. 미확정 값을 실제 원본/승인으로 간주하지 않음.
+ * 데이터 연결: 참조 모듈 exceljs, jszip, saxes, node:path, node:crypto, ../expenses/types.
+ * 권한·보안: docs/PERMISSIONS.md의 호출자 범위와 서버/DB 검사를 유지한다. 오류 해결을 위해 권한을 넓히지 않는다.
+ * 예외 처리: 누락·잘못된 값의 처리는 아래 검증/오류 분기를 따른다. 비밀정보를 오류 메시지나 로그에 추가하지 않는다.
+ * 변경 시 영향: normalizeEmployeeName, exactAmount, sumExactAmounts, ROUNDING_POLICIES, RoundingPolicy, managementAmount, roundingCandidates, ExpenseSelection의 호출부·표시/저장 형식와 관련 테스트를 함께 확인. SQL/원본 이력은 별도 설명 문서와 대조.
+ */
+/**
+ * [업무 안내 · Issue #67]
+ * 원본 보존과 데이터 이관 후보 검토: 공통 형식·설정·표현을 제공한다. 변경 시 호출 화면과 회귀 테스트의 호환성을 확인한다.
+ * 관련 정책: #26, #62, #67 (월별 증빙·지급 잠금·LEGACY 원본 보존). 오류·예외는 호출자에게 전달하며 접근 범위를 넓혀 해결하지 않는다.
+ */
 import ExcelJS from 'exceljs';
 import JSZip from 'jszip';
 import {SaxesParser} from 'saxes';
@@ -5,9 +20,12 @@ import {posix} from 'node:path';
 import {createHash} from 'node:crypto';
 import type {Purpose} from '../expenses/types';
 
+/** hash: 공통 형식·설정·표현을 제공한다. 변경 시 호출 화면과 회귀 테스트의 호환성을 확인한다. 관련 변경은 #26, #62, #67 (월별 증빙·지급 잠금·LEGACY 원본 보존) 및 호출부 테스트와 함께 확인한다. */
 const hash=(value:string|Buffer)=>createHash('sha256').update(value).digest('hex');
+/** normalizeEmployeeName: 공통 형식·설정·표현을 제공한다. 변경 시 호출 화면과 회귀 테스트의 호환성을 확인한다. 관련 변경은 #26, #62, #67 (월별 증빙·지급 잠금·LEGACY 원본 보존) 및 호출부 테스트와 함께 확인한다. */
 export const normalizeEmployeeName=(name:string)=>name.normalize('NFKC').replace(/\s+/gu,'');
 type Decimal={units:bigint;scale:number};
+/** decimal: 공통 형식·설정·표현을 제공한다. 변경 시 호출 화면과 회귀 테스트의 호환성을 확인한다. 관련 변경은 #26, #62, #67 (월별 증빙·지급 잠금·LEGACY 원본 보존) 및 호출부 테스트와 함께 확인한다. */
 function decimal(value:string):Decimal{
  const match=value.trim().match(/^([+-]?)(\d+)(?:\.(\d*))?(?:[eE]([+-]?\d+))?$/);
  if(!match)throw new Error('INVALID_DECIMAL');
@@ -16,12 +34,16 @@ function decimal(value:string):Decimal{
  if(scale<0){units*=10n**BigInt(-scale);scale=0;}
  return {units,scale};
 }
+/** format: 공통 형식·설정·표현을 제공한다. 변경 시 호출 화면과 회귀 테스트의 호환성을 확인한다. 관련 변경은 #26, #62, #67 (월별 증빙·지급 잠금·LEGACY 원본 보존) 및 호출부 테스트와 함께 확인한다. */
 function format({units,scale}:Decimal){const negative=units<0n;if(negative)units=-units;const text=units.toString().padStart(scale+1,'0');const value=scale?`${text.slice(0,-scale)}.${text.slice(-scale)}`.replace(/\.?0+$/,''):text;return (negative&&value!=='0'?'-':'')+value;}
+/** exactAmount: 공통 형식·설정·표현을 제공한다. 변경 시 호출 화면과 회귀 테스트의 호환성을 확인한다. 관련 변경은 #26, #62, #67 (월별 증빙·지급 잠금·LEGACY 원본 보존) 및 호출부 테스트와 함께 확인한다. */
 export function exactAmount(value:string){return format(decimal(value));}
+/** sumExactAmounts: 공통 형식·설정·표현을 제공한다. 변경 시 호출 화면과 회귀 테스트의 호환성을 확인한다. 관련 변경은 #26, #62, #67 (월별 증빙·지급 잠금·LEGACY 원본 보존) 및 호출부 테스트와 함께 확인한다. */
 export function sumExactAmounts(values:Iterable<string>){let total:Decimal={units:0n,scale:0};for(const value of values){const next=decimal(value),scale=Math.max(next.scale,total.scale);total={units:total.units*10n**BigInt(scale-total.scale)+next.units*10n**BigInt(scale-next.scale),scale};}return format(total);}
 export const ROUNDING_POLICIES=['EXACT','HALF_UP','TRUNCATE','CEILING'] as const;
 export type RoundingPolicy=typeof ROUNDING_POLICIES[number];
 /** Candidate calculation only; no default rounding decision. Exact integer arithmetic. */
+/** managementAmount: 공통 형식·설정·표현을 제공한다. 변경 시 호출 화면과 회귀 테스트의 호환성을 확인한다. 관련 변경은 #26, #62, #67 (월별 증빙·지급 잠금·LEGACY 원본 보존) 및 호출부 테스트와 함께 확인한다. */
 export function managementAmount(value:string,policy:RoundingPolicy='EXACT'):string|null{
  const {units,scale}=decimal(value),denominator=10n**BigInt(scale);
  if(units<0n||units>1000000000n*denominator||!ROUNDING_POLICIES.includes(policy))return null;
@@ -29,9 +51,11 @@ export function managementAmount(value:string,policy:RoundingPolicy='EXACT'):str
  if(policy==='EXACT'&&remainder!==0n)return null;
  return String(quotient+(policy==='HALF_UP'&&remainder*2n>=denominator?1n:policy==='CEILING'&&remainder>0n?1n:0n));
 }
+/** roundingCandidates: 공통 형식·설정·표현을 제공한다. 변경 시 호출 화면과 회귀 테스트의 호환성을 확인한다. 관련 변경은 #26, #62, #67 (월별 증빙·지급 잠금·LEGACY 원본 보존) 및 호출부 테스트와 함께 확인한다. */
 export function roundingCandidates(value:string){return Object.fromEntries(ROUNDING_POLICIES.map(p=>[p,managementAmount(value,p)]));}
 const informationalReasons=new Set(['EVIDENCE_UNVERIFIED','PAYMENT_UNVERIFIED','PROJECT_UNMAPPED','PROJECT_AMBIGUOUS']);
 export type ExpenseSelection={sourceHash:string;rows:{sourceKey:string;roundingPolicy?:RoundingPolicy;reimportFromBatch?:string}[]};
+/** selectExpenseRecords: 공통 형식·설정·표현을 제공한다. 변경 시 호출 화면과 회귀 테스트의 호환성을 확인한다. 관련 변경은 #26, #62, #67 (월별 증빙·지급 잠금·LEGACY 원본 보존) 및 호출부 테스트와 함께 확인한다. */
 export function selectExpenseRecords(parsed:{sourceHash:string;records:SourceRecord[]},selection?:ExpenseSelection){
  if(selection&&(selection.sourceHash!==parsed.sourceHash||!Array.isArray(selection.rows)||!selection.rows.length||new Set(selection.rows.map(r=>r.sourceKey)).size!==selection.rows.length||selection.rows.some(r=>!parsed.records.some(p=>p.sourceRecordKey===r.sourceKey))))throw Error('INVALID_SELECTION');
  const chosen=selection?parsed.records.filter(r=>selection.rows.some(s=>s.sourceKey===r.sourceRecordKey)):parsed.records;
@@ -44,7 +68,9 @@ export function selectExpenseRecords(parsed:{sourceHash:string;records:SourceRec
   return [{...r,targetAmount,roundingPolicy,reimportFromBatch:decision?.reimportFromBatch||null}];
  });
 }
+/** product: 공통 형식·설정·표현을 제공한다. 변경 시 호출 화면과 회귀 테스트의 호환성을 확인한다. 관련 변경은 #26, #62, #67 (월별 증빙·지급 잠금·LEGACY 원본 보존) 및 호출부 테스트와 함께 확인한다. */
 function product(a:string,b:string){const x=decimal(a),y=decimal(b);return format({units:x.units*y.units,scale:x.scale+y.scale});}
+/** amount: 공통 형식·설정·표현을 제공한다. 변경 시 호출 화면과 회귀 테스트의 호환성을 확인한다. 관련 변경은 #26, #62, #67 (월별 증빙·지급 잠금·LEGACY 원본 보존) 및 호출부 테스트와 함께 확인한다. */
 function amount(value:string){try{return exactAmount(value);}catch{return null;}}
 const ROLES={ '경비 Raw':'TRANSACTION','파일 대사':'FILE_RECONCILIATION','차량비 상세':'VEHICLE_DETAIL','차량비 대사':'VEHICLE_RECONCILIATION','직원별 월별':'REFERENCE','월별 현황':'REFERENCE','경비 유형':'REFERENCE','오류 및 검토':'REVIEW','Validation 정책':'POLICY','입력 템플릿 제안':'REFERENCE','읽기 안내':'REFERENCE'} as const;
 export type SourceSheet={name:string;role:string;rowCount:number;rows:Record<string,string>[]};
@@ -53,6 +79,7 @@ export type SourceRecord={sourceRecordKey:string;sourceHash:string;sourceFile:st
 export type SourceVehicle={sourceRecordKey:string;sourceFile:string;employeeName:string;period:string;sourceSheet:string;sourceRow:string;kind:string;project:string;origin:string;destination:string;oneWayAmount:string|null;tripCount:string|null;originalAmount:string|null;recalculatedAmount:string|null;computedAmount:string|null;linkedRecordKey:string|null;reviewReasons:string[]};
 export type SourceDiagnostic={code:string;sheet?:string;row?:number;count?:number};
 const required:Record<string,string[]>={ '경비 Raw':['원본 파일','청구자','분석 월','원본 행','원본 사용일','업체','품목','계정과목','청구액','증빙종류','비고(마스킹)','잠정 유형'],'파일 대사':['원본 파일','직원','파일 월','집계 상태','원본 합계','행 재산출','차이','판정'],'차량비 상세':['원본 파일','직원','파일 월','시트','행','구분','프로젝트','출발지','도착지','편도 비용','횟수','원본 금액','재산출'],'차량비 대사':['원본 파일','직원','파일 월','집계 상태','시트','구분','저장된 합계','단가x횟수 재산출','미해석 행','차이']};
+/** dateValue: 공통 형식·설정·표현을 제공한다. 변경 시 호출 화면과 회귀 테스트의 호환성을 확인한다. 관련 변경은 #26, #62, #67 (월별 증빙·지급 잠금·LEGACY 원본 보존) 및 호출부 테스트와 함께 확인한다. */
 function dateValue(value:string):Pick<SourceRecord,'usageDate'|'datePrecision'>{
  const m=value.trim().match(/^(\d{4})[-./](\d{1,2})(?:[-./](\d{1,2}))?\.?$/);
  if(!m||Number(m[2])<1||Number(m[2])>12)return {usageDate:null,datePrecision:'UNKNOWN'};
@@ -61,10 +88,14 @@ function dateValue(value:string):Pick<SourceRecord,'usageDate'|'datePrecision'>{
  const parsed=new Date(iso+'T00:00:00Z');
  return Number.isFinite(parsed.getTime())&&parsed.toISOString().slice(0,10)===iso?{usageDate:iso,datePrecision:'DAY'}:{usageDate:null,datePrecision:'UNKNOWN'};
 }
+/** month: 공통 형식·설정·표현을 제공한다. 변경 시 호출 화면과 회귀 테스트의 호환성을 확인한다. 관련 변경은 #26, #62, #67 (월별 증빙·지급 잠금·LEGACY 원본 보존) 및 호출부 테스트와 함께 확인한다. */
 function month(value:string){const n=Number(value);if(Number.isInteger(n)&&n>=1&&n<=10)return `2026-${String(n).padStart(2,'0')}`;return /^2026-(0[1-9]|10)$/.test(value)?value:null;}
+/** purpose: 공통 형식·설정·표현을 제공한다. 변경 시 호출 화면과 회귀 테스트의 호환성을 확인한다. 관련 변경은 #26, #62, #67 (월별 증빙·지급 잠금·LEGACY 원본 보존) 및 호출부 테스트와 함께 확인한다. */
 function purpose(value:string):Purpose|null{return ({'야근식대':'OVERTIME','회식':'DINING','주유비':'FUEL','전기차 충전':'FUEL','통행료':'TOLL','통행비':'TOLL','택시':'TAXI','기타':'OTHER'} as Record<string,Purpose>)[value]??null;}
+/** cellText: 공통 형식·설정·표현을 제공한다. 변경 시 호출 화면과 회귀 테스트의 호환성을 확인한다. 관련 변경은 #26, #62, #67 (월별 증빙·지급 잠금·LEGACY 원본 보존) 및 호출부 테스트와 함께 확인한다. */
 function cellText(value:ExcelJS.CellValue):string{if(value===null||value===undefined)return '';if(value instanceof Date)return value.toISOString().slice(0,10);if(typeof value==='object'){if('result'in value)return cellText(value.result as ExcelJS.CellValue);if('richText'in value)return value.richText.map(v=>v.text).join('');if('text'in value)return value.text;return '';}return String(value);}
 
+/** resolveExpenseProject: 공통 형식·설정·표현을 제공한다. 변경 시 호출 화면과 회귀 테스트의 호환성을 확인한다. 관련 변경은 #26, #62, #67 (월별 증빙·지급 잠금·LEGACY 원본 보존) 및 호출부 테스트와 함께 확인한다. */
 export function resolveExpenseProject(names:readonly string[],projects:readonly {id:string;name:string}[]){
  const normalized=(v:string)=>v.normalize('NFKC').trim().replace(/\s+/gu,' ');
  const requested=[...new Set(names.map(normalized).filter(Boolean))];
@@ -75,6 +106,7 @@ export function resolveExpenseProject(names:readonly string[],projects:readonly 
 }
 
 /** Pure, local parser. Does not create employees, grant approvals or write to a database. */
+/** parseExpenseSource: 공통 형식·설정·표현을 제공한다. 변경 시 호출 화면과 회귀 테스트의 호환성을 확인한다. 관련 변경은 #26, #62, #67 (월별 증빙·지급 잠금·LEGACY 원본 보존) 및 호출부 테스트와 함께 확인한다. */
 export async function parseExpenseSource(bytes:Buffer,master:readonly {id:string;name:string}[]=[],projects:readonly {id:string;name:string}[]=[]){
  if(bytes.length>30*1024*1024)throw new Error('SOURCE_TOO_LARGE');
  const sourceHash=hash(bytes),zip=await JSZip.loadAsync(bytes),numeric=new Map<string,Map<string,string>>();

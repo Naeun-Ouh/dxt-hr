@@ -1,3 +1,18 @@
+/**
+ * [최종 사용자 리뷰 안내]
+ * 파일 목적·업무: 직원별 월 경비·증빙·지급 잠금.
+ * 입력: 아래 함수 인자와 호출부의 인증된 업무 요청. 출력: 반환 자료 또는 오류; 구체적 구조는 함수의 반환문/타입을 기준으로 함.
+ * 회사 정책: docs/BUSINESS_RULES.md 및 기존 파일의 Issue 근거를 적용. 미확정 값을 실제 원본/승인으로 간주하지 않음.
+ * 데이터 연결: 직접 호출 current_employee_id, reserve_expense_attachment, expense-evidence, finish_expense_attachment, remove_expense_attachment, expense_item, ensure_expense_claim, save_expense_items, expense_dining_available, save_expense_grid, expense_attachment, submit_expense_claim, save_expense_payment_card, save_expense_route_preset.
+ * 권한·보안: docs/PERMISSIONS.md의 호출자 범위와 서버/DB 검사를 유지한다. 오류 해결을 위해 권한을 넓히지 않는다.
+ * 예외 처리: 누락·잘못된 값의 처리는 아래 검증/오류 분기를 따른다. 비밀정보를 오류 메시지나 로그에 추가하지 않는다.
+ * 변경 시 영향: saveExpense, changeExpenseStatus, importExpenses, saveExpenseGrid, previewExpenseGrid, uploadExpenseAttachments, removeExpenseAttachment, submitExpenseGrid의 호출부·표시/저장 형식와 관련 테스트를 함께 확인. SQL/원본 이력은 별도 설명 문서와 대조.
+ */
+/**
+ * [업무 안내 · Issue #67]
+ * 직원별 월 경비·증빙·지급 잠금: 화면의 업무 요청을 받아 검증 후 저장하고 결과 또는 복구 안내를 반환한다.
+ * 관련 정책: #26, #62, #67 (월별 증빙·지급 잠금·LEGACY 원본 보존). 오류·예외는 호출자에게 전달하며 접근 범위를 넓혀 해결하지 않는다.
+ */
 'use server';
 import { writableItem } from '@/lib/expenses/grid';
 import {checkExpenseUpload} from '@/lib/expenses/transport';
@@ -13,16 +28,19 @@ import { expenseMutationSession, expenseDetail, expenseOptions, expenseRows, own
 import { CLAIM_COLUMNS, type Claim, type ExpenseState, type ItemInput } from '@/lib/expenses/types';
 import { claimProblems, editable, fromForm, itemProblems } from '@/lib/expenses/validation';
 import { parseWorkbook } from '@/lib/expenses/workbook';
+/** failure: 화면의 업무 요청을 받아 검증 후 저장하고 결과 또는 복구 안내를 반환한다. 관련 변경은 #26, #62, #67 (월별 증빙·지급 잠금·LEGACY 원본 보존) 및 호출부 테스트와 함께 확인한다. */
 function failure(e:unknown):ExpenseState {
  const code=e&&typeof e==='object'&&'code'in e?e.code:'';
  if(e&&typeof e==='object'&&'message'in e&&e.message==='LAST_READY_EVIDENCE')return {error:'제출한 경비의 마지막 증빙은 삭제할 수 없습니다. 새 증빙 업로드를 완료한 뒤 삭제해 주세요.'};
  return {error:code==='40001'?'다른 변경이 있습니다. 새로고침 후 다시 시도해 주세요.':e instanceof Error?e.message:'저장할 수 없습니다. 권한·잠금 상태·참석자의 남은 월 한도를 확인해 주세요.'};
 }
+/** ownClaim: 화면의 업무 요청을 받아 검증 후 저장하고 결과 또는 복구 안내를 반환한다. 관련 변경은 #26, #62, #67 (월별 증빙·지급 잠금·LEGACY 원본 보존) 및 호출부 테스트와 함께 확인한다. */
 async function ownClaim(id:string) {
  if(!isUuid(id))throw new Error('경비를 찾을 수 없습니다.');
  const client=await employeeClient();const {data:self,error}=await client.rpc('current_employee_id');if(error||!self)throw new Error('직원 계정 연결이 필요합니다.');
  const claims=await expenseRows<Claim>('expense_claim',CLAIM_COLUMNS,{id,employee_id:self});if(!claims[0]||!editable(claims[0]))throw new Error('수정 가능한 본인 경비가 아닙니다.');return claims[0];
 }
+/** receiptFile: 화면의 업무 요청을 받아 검증 후 저장하고 결과 또는 복구 안내를 반환한다. 관련 변경은 #26, #62, #67 (월별 증빙·지급 잠금·LEGACY 원본 보존) 및 호출부 테스트와 함께 확인한다. */
 async function receiptFile(file:FormDataEntryValue|null) {
  if(!(file instanceof File)||!file.size)return null;
  if(file.size>4194304||file.name.length>200||!['application/pdf','image/png','image/jpeg'].includes(file.type))throw new Error('증빙은 4 MiB 이하 PDF, PNG, JPG 파일로 첨부해 주세요.');
@@ -30,6 +48,7 @@ async function receiptFile(file:FormDataEntryValue|null) {
  const valid=file.type==='application/pdf'?bytes.subarray(0,5).toString()==='%PDF-':file.type==='image/png'?bytes.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10])):bytes[0]===255&&bytes[1]===216&&bytes[2]===255;
  if(!valid)throw new Error('증빙 파일 형식을 확인해 주세요.');return {file,bytes};
 }
+/** attach: 화면의 업무 요청을 받아 검증 후 저장하고 결과 또는 복구 안내를 반환한다. 관련 변경은 #26, #62, #67 (월별 증빙·지급 잠금·LEGACY 원본 보존) 및 호출부 테스트와 함께 확인한다. */
 async function attach(claimId:string,receipt:NonNullable<Awaited<ReturnType<typeof receiptFile>>>) {
  await ownClaim(claimId);const client=await employeeClient();const {file,bytes}=receipt;
  const {data:id,error}=await client.rpc('reserve_expense_attachment',{p_claim:claimId,p_filename:file.name,p_mime:file.type,p_size:file.size});if(error)throw error;
@@ -39,6 +58,7 @@ async function attach(claimId:string,receipt:NonNullable<Awaited<ReturnType<type
  }catch(e){await client.rpc('remove_expense_attachment',{p_claim:claimId,p_id:id});throw e;}
 
 }
+/** saveExpense: 화면의 업무 요청을 받아 검증 후 저장하고 결과 또는 복구 안내를 반환한다. 관련 변경은 #26, #62, #67 (월별 증빙·지급 잠금·LEGACY 원본 보존) 및 호출부 테스트와 함께 확인한다. */
 export async function saveExpense(claimId:string|null,itemId:string|null,_state:ExpenseState,form:FormData):Promise<ExpenseState> {
  await requireCapability('EMPLOYEE_ACCESS');let target=claimId;
  try {
@@ -57,6 +77,7 @@ export async function saveExpense(claimId:string|null,itemId:string|null,_state:
  }catch(e){return failure(e);}
  revalidatePath('/expenses');revalidatePath('/expenses/[id]','page');revalidatePath('/admin/expenses');revalidatePath('/admin/expenses/[id]','page');revalidatePath('/');revalidatePath('/me');redirect(`/expenses/${target}?saved=1`);
 }
+/** changeExpenseStatus: 화면의 업무 요청을 받아 검증 후 저장하고 결과 또는 복구 안내를 반환한다. 관련 변경은 #26, #62, #67 (월별 증빙·지급 잠금·LEGACY 원본 보존) 및 호출부 테스트와 함께 확인한다. */
 export async function changeExpenseStatus(claimId:string,action:string,_state:ExpenseState,form:FormData):Promise<ExpenseState> {
  await requireCapability(action==='SUBMIT'?'EMPLOYEE_ACCESS':'EXPENSE_MANAGE');
  try {
@@ -66,6 +87,7 @@ export async function changeExpenseStatus(claimId:string,action:string,_state:Ex
  }catch(e){return failure(e);}
  revalidatePath('/expenses');revalidatePath('/expenses/[id]','page');revalidatePath('/admin/expenses');revalidatePath('/admin/expenses/[id]','page');revalidatePath('/');revalidatePath('/me');redirect(`${action==='SUBMIT'?'/expenses':'/admin/expenses'}/${claimId}?saved=1`);
 }
+/** importExpenses: 화면의 업무 요청을 받아 검증 후 저장하고 결과 또는 복구 안내를 반환한다. 관련 변경은 #26, #62, #67 (월별 증빙·지급 잠금·LEGACY 원본 보존) 및 호출부 테스트와 함께 확인한다. */
 export async function importExpenses(_state:ExpenseState,form:FormData):Promise<ExpenseState> {
  await requireCapability('EMPLOYEE_ACCESS');let target:string|null=null;
  try {
@@ -92,6 +114,7 @@ export async function importExpenses(_state:ExpenseState,form:FormData):Promise<
 }
 
 // Grid mutations reauthorize on every invocation; the database repeats ownership/version checks.
+/** saveExpenseGrid: 화면의 업무 요청을 받아 검증 후 저장하고 결과 또는 복구 안내를 반환한다. 관련 변경은 #26, #62, #67 (월별 증빙·지급 잠금·LEGACY 원본 보존) 및 호출부 테스트와 함께 확인한다. */
 export async function saveExpenseGrid(payload:string) {
  const session=await expenseMutationSession();
  try {
@@ -111,6 +134,7 @@ export async function saveExpenseGrid(payload:string) {
   revalidatePath('/expenses');return {detail:await session.detail(id)};
  }catch(e){return failure(e);}
 }
+/** previewExpenseGrid: 화면의 업무 요청을 받아 검증 후 저장하고 결과 또는 복구 안내를 반환한다. 관련 변경은 #26, #62, #67 (월별 증빙·지급 잠금·LEGACY 원본 보존) 및 호출부 테스트와 함께 확인한다. */
 export async function previewExpenseGrid(form:FormData) {
  await requireCapability('EMPLOYEE_ACCESS');
  try{
@@ -121,6 +145,7 @@ export async function previewExpenseGrid(form:FormData) {
   return {preview:await parseWorkbook(Buffer.from(await file.arrayBuffer()),file.name,month,String(form.get('vehicle_date')||''),options.employees.filter(e=>e.employment_status==='ACTIVE'),await ownPaymentCards())};
  }catch(e){return failure(e);}
 }
+/** uploadExpenseAttachments: 화면의 업무 요청을 받아 검증 후 저장하고 결과 또는 복구 안내를 반환한다. 관련 변경은 #26, #62, #67 (월별 증빙·지급 잠금·LEGACY 원본 보존) 및 호출부 테스트와 함께 확인한다. */
 export async function uploadExpenseAttachments(claimId:string,form:FormData) {
  await requireCapability('EMPLOYEE_ACCESS');
  try {
@@ -136,6 +161,7 @@ export async function uploadExpenseAttachments(claimId:string,form:FormData) {
   const detail=await expenseDetail(claimId);revalidatePath('/expenses');return {attachments:detail.attachments,results};
  }catch(e){return failure(e);}
 }
+/** removeExpenseAttachment: 화면의 업무 요청을 받아 검증 후 저장하고 결과 또는 복구 안내를 반환한다. 관련 변경은 #26, #62, #67 (월별 증빙·지급 잠금·LEGACY 원본 보존) 및 호출부 테스트와 함께 확인한다. */
 export async function removeExpenseAttachment(claimId:string,id:string) {
  await requireCapability('EMPLOYEE_ACCESS');
  try {
@@ -146,6 +172,7 @@ export async function removeExpenseAttachment(claimId:string,id:string) {
   revalidatePath('/expenses');return {attachments:(await expenseDetail(claimId)).attachments};
  }catch(e){return failure(e);}
 }
+/** submitExpenseGrid: 화면의 업무 요청을 받아 검증 후 저장하고 결과 또는 복구 안내를 반환한다. 관련 변경은 #26, #62, #67 (월별 증빙·지급 잠금·LEGACY 원본 보존) 및 호출부 테스트와 함께 확인한다. */
 export async function submitExpenseGrid(claimId:string,version:number,reason:string) {
  await requireCapability('EMPLOYEE_ACCESS');
  try{
@@ -158,6 +185,7 @@ export async function submitExpenseGrid(claimId:string,version:number,reason:str
  }catch(e){return failure(e);}
 }
 
+/** savePaymentCard: 화면의 업무 요청을 받아 검증 후 저장하고 결과 또는 복구 안내를 반환한다. 관련 변경은 #26, #62, #67 (월별 증빙·지급 잠금·LEGACY 원본 보존) 및 호출부 테스트와 함께 확인한다. */
 export async function savePaymentCard(id:string|null,version:number,value:unknown) {
  await requireCapability('EMPLOYEE_ACCESS');
  try {
@@ -171,6 +199,7 @@ export async function savePaymentCard(id:string|null,version:number,value:unknow
  }catch(e){return failure(e);}
 }
 
+/** saveRoutePreset: 화면의 업무 요청을 받아 검증 후 저장하고 결과 또는 복구 안내를 반환한다. 관련 변경은 #26, #62, #67 (월별 증빙·지급 잠금·LEGACY 원본 보존) 및 호출부 테스트와 함께 확인한다. */
 export async function saveRoutePreset(id:string|null,version:number,value:unknown){
  await requireCapability('EMPLOYEE_ACCESS');
  try{

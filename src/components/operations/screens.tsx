@@ -1,3 +1,18 @@
+/**
+ * [최종 사용자 리뷰 안내]
+ * 파일 목적·업무: 입퇴사·공지·경조사 운영.
+ * 입력: 컴포넌트 인자와 사용자의 폼·검색·선택. 출력: 화면과 업무 요청; 실제 저장 권한은 서버에서 재검사.
+ * 회사 정책: docs/BUSINESS_RULES.md 및 기존 파일의 Issue 근거를 적용. 미확정 값을 실제 원본/승인으로 간주하지 않음.
+ * 데이터 연결: 직접 호출 current_employee_id.
+ * 권한·보안: 이 파일의 표시·타입·설정만으로 권한을 부여하지 않는다. 서버 검사와 DB 행 격리를 유지한다.
+ * 예외 처리: 누락·잘못된 값의 처리는 아래 검증/오류 분기를 따른다. 비밀정보를 오류 메시지나 로그에 추가하지 않는다.
+ * 변경 시 영향: OperationsScreen, AnnouncementsScreen, FamilyScreen, BirthdayScreen의 호출부·표시/저장 형식와 관련 테스트를 함께 확인. SQL/원본 이력은 별도 설명 문서와 대조.
+ */
+/**
+ * [업무 안내 · Issue #67]
+ * 입퇴사·공지·경조사 운영: 허용된 업무 데이터로 화면과 입력을 구성한다. 화면에 숨기는 것만으로 접근을 허용하거나 차단하지 않는다.
+ * 관련 정책: #35, #67 및 docs/PERMISSIONS.md. 오류·예외는 호출자에게 전달하며 접근 범위를 넓혀 해결하지 않는다.
+ */
 import { PageHeader } from '@/components/ui/primitives';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
@@ -7,10 +22,15 @@ import { assets } from '@/lib/assets/data';
 import { operationCases,operationDetail,operationPeople,resignationDocuments,announcements,announcement,familyPosts,familyRegistrations,familyRegistration,birthdayTemplate,readRows } from '@/lib/operations/data';
 import { TASK_LABELS,TASK_STATES,EVENT_CATEGORIES,type OperationKind } from '@/lib/operations/types';
 import { OperationStart,TaskEditor,CaseControls,ResignationReason,ResignationUpload,AnnouncementEditor,FamilyEditor,FamilyPublication,BirthdayEditor } from './forms';
+/** Heading: 허용된 업무 데이터로 화면과 입력을 구성한다. 화면에 숨기는 것만으로 접근을 허용하거나 차단하지 않는다. 관련 변경은 #35, #67 및 docs/PERMISSIONS.md 및 호출부 테스트와 함께 확인한다. */
 function Heading({title,description,href,action}:{title:string;description:string;href?:string;action?:string}){return <PageHeader title={title} description={description} actions={href&&<Link className="button primary" href={href}>{action}</Link>}/>;}
+/** Saved: 허용된 업무 데이터로 화면과 입력을 구성한다. 화면에 숨기는 것만으로 접근을 허용하거나 차단하지 않는다. 관련 변경은 #35, #67 및 docs/PERMISSIONS.md 및 호출부 테스트와 함께 확인한다. */
 function Saved({query}:{query:SearchParams}){return query.saved?<p className="success-banner" role="status">저장했습니다.</p>:null;}
+/** Badge: 허용된 업무 데이터로 화면과 입력을 구성한다. 화면에 숨기는 것만으로 접근을 허용하거나 차단하지 않는다. 관련 변경은 #35, #67 및 docs/PERMISSIONS.md 및 호출부 테스트와 함께 확인한다. */
 function Badge({children,done=false}:{children:React.ReactNode;done?:boolean}){return <span className={`operation-badge ${done?'done':''}`}>{children}</span>;}
+/** date: 허용된 업무 데이터로 화면과 입력을 구성한다. 화면에 숨기는 것만으로 접근을 허용하거나 차단하지 않는다. 관련 변경은 #35, #67 및 docs/PERMISSIONS.md 및 호출부 테스트와 함께 확인한다. */
 const date=(value:string)=>new Date(value).toLocaleDateString('ko-KR',{timeZone:'Asia/Seoul'});
+/** OperationsScreen: 허용된 업무 데이터로 화면과 입력을 구성한다. 화면에 숨기는 것만으로 접근을 허용하거나 차단하지 않는다. 관련 변경은 #35, #67 및 docs/PERMISSIONS.md 및 호출부 테스트와 함께 확인한다. */
 export async function OperationsScreen({kind,id,create=false,query,principal}:{kind:OperationKind;id?:string;create?:boolean;query:SearchParams;principal:Principal}){
  const records=await operationCases(kind),people=await operationPeople(),base='/admin/'+kind;
  if(create)return <><Heading title={kind==='onboarding'?'온보딩 시작':'퇴사 등록'} description="기존 직원 정보를 연결하고 처리 항목을 관리합니다."/><OperationStart kind={kind} people={people.filter(p=>!records.some(r=>r.employee_id===p.id))}/></>;
@@ -35,13 +55,16 @@ export async function OperationsScreen({kind,id,create=false,query,principal}:{k
  <details className="surface operation-history"><summary>처리 이력</summary><ol>{detail?.history.map(h=><li key={h.id}>{date(h.occurred_at)} · {{START:'시작',TASK_UPDATE:'항목 변경',UPDATE:'정보 변경',COMPLETE:'처리 완료'}[h.action]||h.action}{h.status&&` · ${h.previous_status?TASK_STATES[h.previous_status as keyof typeof TASK_STATES]+' → ':''}${TASK_STATES[h.status as keyof typeof TASK_STATES]}`}{h.owner_ids?.length?` · ${h.owner_ids.map(name).join(', ')}`:''}</li>)}</ol></details>
  </>}</>;
 }
+/** AnnouncementsScreen: 허용된 업무 데이터로 화면과 입력을 구성한다. 화면에 숨기는 것만으로 접근을 허용하거나 차단하지 않는다. 관련 변경은 #35, #67 및 docs/PERMISSIONS.md 및 호출부 테스트와 함께 확인한다. */
 export async function AnnouncementsScreen({id,edit=false,create=false,query,principal}:{id?:string;edit?:boolean;create?:boolean;query:SearchParams;principal:Principal}){
  const manage=can(principal,'ANNOUNCEMENT_MANAGE');if((edit||create)&&!manage)notFound();const record=id?await announcement(id):undefined;
  if(create||edit)return <><Heading title={create?'공지 등록':'공지 수정'} description="회사 구성원에게 안내할 내용을 작성합니다."/><AnnouncementEditor record={record}/></>;
  if(record)return <><Heading title="공지사항" description="회사에서 공유하는 주요 안내를 확인합니다." href={manage?`/announcements/${id}/edit`:undefined} action="공지 수정"/><Saved query={query}/><article className="surface board-detail"><h2>{record.title}</h2><p className="muted">{record.author_name} · {record.published_at?date(record.published_at):'초안'}</p><div className="prose-body">{record.body}</div></article><Link className="button" href="/announcements">목록으로</Link></>;
  const rows=(await announcements()).toSorted((a,b)=>(b.published_at||'').localeCompare(a.published_at||''));return <><Heading title="공지사항" description="회사에서 공유하는 주요 안내를 확인합니다." href={manage?'/announcements/new':undefined} action="공지 등록"/><section className="company-board">{rows.length?rows.map(r=><Link className="board-row" href={`/announcements/${r.id}`} key={r.id}><div><h2>{r.title}{!r.published_at&&<Badge>초안</Badge>}</h2><p>{r.body}</p></div><small>{r.author_name} · {r.published_at?date(r.published_at):'미게시'}</small></Link>):<div className="empty-state"><h2>게시된 공지사항이 없습니다</h2></div>}</section><p className="muted">읽음 확인이나 전체메일 발송 기능은 사용하지 않습니다.</p></>;
 }
+/** FamilyGuide: 허용된 업무 데이터로 화면과 입력을 구성한다. 화면에 숨기는 것만으로 접근을 허용하거나 차단하지 않는다. 관련 변경은 #35, #67 및 docs/PERMISSIONS.md 및 호출부 테스트와 함께 확인한다. */
 function FamilyGuide(){return <aside className="surface event-guide"><h2>지원 유형</h2>{Object.values(EVENT_CATEGORIES).map(c=><strong key={c}>{c}</strong>)}<h3>경조휴가</h3><p className="muted">연차와 별도인 경조휴가입니다. 현재 휴가 시스템을 이용해 주세요. 이 화면에서는 휴가가 생성되지 않습니다.</p></aside>;}
+/** FamilyScreen: 허용된 업무 데이터로 화면과 입력을 구성한다. 화면에 숨기는 것만으로 접근을 허용하거나 차단하지 않는다. 관련 변경은 #35, #67 및 docs/PERMISSIONS.md 및 호출부 테스트와 함께 확인한다. */
 export async function FamilyScreen({id,create=false,edit=false,review=false,query,principal}:{id?:string;create?:boolean;edit?:boolean;review?:boolean;query:SearchParams;principal:Principal}){
  const people=await operationPeople(),person=(id:string)=>people.find(p=>p.id===id)?.name||'—';
  if(create||edit){const registration=id?await familyRegistration(id):undefined;const posts=registration?await familyPosts():[];const {data:own}=await(await employeeClient()).rpc('current_employee_id');if(!own) return <section className="surface empty-state"><h1>직원 정보 연결이 필요합니다</h1><p>관리자에게 계정과 직원 정보 연결을 요청해 주세요.</p></section>;
@@ -51,4 +74,5 @@ export async function FamilyScreen({id,create=false,edit=false,review=false,quer
  return <><Heading title="대표자 경조사 접수" description="등록자와 대표자만 조회할 수 있습니다."/><section className="company-board">{rows.map(r=><Link key={r.id} className="board-row" href={`/family-events/review/${r.id}`}><h2>{r.title}</h2><small>{person(r.employee_id)} · {r.event_date}</small></Link>)}{!rows.length&&<p className="empty-state">접수된 경조사가 없습니다.</p>}</section></>;}
  const posts=await familyPosts(),own=await familyRegistrations();return <><Heading title="경조사" description="경조사 소식을 등록하고 회사 구성원에게 공유합니다." href="/family-events/new" action="경조사 등록"/><aside className="asset-notice"><strong>경조사 등록 내용은 대표자 접수함에서 확인합니다.</strong><p>자동 이메일은 발송하지 않습니다. 비공개 등록과 게시판 공유는 별도로 관리됩니다.</p></aside><section className="company-board family-board">{posts.length?posts.toSorted((a,b)=>b.event_date.localeCompare(a.event_date)).map(p=><article className="board-row" key={p.registration_id}><div><h2><Badge>{EVENT_CATEGORIES[p.category]}</Badge> {person(p.employee_id)} · {p.title}</h2><div className="prose-body">{p.body}</div></div><small>{p.event_date}</small></article>):<div className="empty-state"><h2>공유된 경조사 소식이 없습니다</h2></div>}</section><section className="surface family-leave"><div><h2>경조휴가 안내</h2><p className="muted">DXT 사칙에 따라 연차와 별도로 신청합니다. 현재 휴가 시스템을 이용해 주세요.</p></div><button className="button" disabled title="휴가 기능은 이번 단계에서 제공하지 않습니다">경조휴가 신청 · 준비중</button></section><section className="surface operations-form"><h2>내 등록 내역 (비공개)</h2>{own.map(r=><Link key={r.id} href={`/family-events/${r.id}/edit`}>{r.title} · {r.event_date}</Link>)}{!own.length&&<p className="muted">등록한 경조사가 없습니다.</p>}{can(principal,'FAMILY_EVENT_REVIEW')&&<Link className="button" href="/family-events/review">대표자 접수함</Link>}</section></>;
 }
+/** BirthdayScreen: 허용된 업무 데이터로 화면과 입력을 구성한다. 화면에 숨기는 것만으로 접근을 허용하거나 차단하지 않는다. 관련 변경은 #35, #67 및 docs/PERMISSIONS.md 및 호출부 테스트와 함께 확인한다. */
 export async function BirthdayScreen({query}:{query:SearchParams}){const current=Number(new Intl.DateTimeFormat('en',{timeZone:'Asia/Seoul',year:'numeric'}).format(new Date())),year=typeof query.year==='string'&&/^[1-9]\d{3}$/.test(query.year)&&Number(query.year)>=1900?Number(query.year):current,record=await birthdayTemplate(year);return <><Heading title="생일 메일" description="향후 사용할 생일 메일 템플릿을 보관합니다. 현재 자동 발송은 제공하지 않습니다."/><Saved query={query}/><aside className="asset-notice"><strong>자동 발송 중지</strong><p>템플릿을 저장해도 메일은 발송되지 않습니다. 생일 정보와 접근 권한은 유지됩니다.</p></aside><form className="birthday-year"><label htmlFor="template-year">템플릿 연도</label><input id="template-year" name="year" type="number" min={1900} max={9999} defaultValue={year}/><button className="button">연도 선택</button></form><BirthdayEditor key={`${year}:${record?.version||0}`} year={year} record={record}/></>;}

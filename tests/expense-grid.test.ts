@@ -1,3 +1,18 @@
+/**
+ * [최종 사용자 리뷰 안내]
+ * 파일 목적·업무: 애플리케이션 실행과 통합 검증.
+ * 입력: 각 테스트의 가상 계정·원본·날짜·금액. 출력: 기대값/거부 결과의 비교와 실패 위치.
+ * 회사 정책: docs/BUSINESS_RULES.md 및 기존 파일의 Issue 근거를 적용. 미확정 값을 실제 원본/승인으로 간주하지 않음.
+ * 데이터 연결: 참조 모듈 node:test, node:assert/strict, node:crypto, ./expense-monthly-fixture, ./domain-fixture, ./expense-fixture.
+ * 권한·보안: 거부되어야 할 입력도 검증한다. 합성 테스트 성공은 실제 계정 권한 부여가 아니다.
+ * 예외 처리: 거부·경계값은 테스트별 기대값으로 판정; 실패를 무시하거나 기대값을 임의 완화하지 않는다.
+ * 변경 시 영향: 이 파일을 읽거나 실행하는 호출부와 관련 테스트를 함께 확인. SQL/원본 이력은 별도 설명 문서와 대조.
+ */
+/**
+ * [업무 안내 · Issue #67]
+ * 애플리케이션 실행과 통합 검증: 가상 입력의 정상 결과와 권한·오류 결과를 비교한다. 운영 원본이나 실제 지급을 사용하지 않는다.
+ * 관련 정책: #26, #62, #67 (월별 증빙·지급 잠금·LEGACY 원본 보존). 오류·예외는 호출자에게 전달하며 접근 범위를 넓혀 해결하지 않는다.
+ */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
@@ -7,6 +22,7 @@ import {claimId,otherClaimId,itemId,otherItemId,receiptId,otherReceiptId,current
 import {blankRow,duplicateRow,importRows,pasteRows,gridProblems} from '../src/lib/expenses/grid';
 import type {ItemInput} from '../src/lib/expenses/types';
 const row=expenseValues as ItemInput;
+/** save: 가상 입력의 정상 결과와 권한·오류 결과를 비교한다. 운영 원본이나 실제 지급을 사용하지 않는다. 관련 변경은 #26, #62, #67 (월별 증빙·지급 잠금·LEGACY 원본 보존) 및 호출부 테스트와 함께 확인한다. */
 const save=(db:Awaited<ReturnType<typeof database>>,items:unknown[],deleted:unknown[]=[],version=1,claim=claimId,user='employee')=>asUser(db,user,tx=>tx.query('select save_expense_grid($1,$2,$3,$4,$5,$6)',[claim,currentMonth+'-01',version,JSON.stringify(items),JSON.stringify(deleted),'']));
 test('grid paste preserves persisted rows, validates malformed data, duplicates/imports/reset remain local',()=>{
  const rows=pasteRows([row],`${currentMonth}-01\t교육비\t교육훈련비\tOpenAI\t구독료\t271,818`,itemId,0,currentMonth,randomUUID);

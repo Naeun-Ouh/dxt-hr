@@ -1,3 +1,18 @@
+/**
+ * [최종 사용자 리뷰 안내]
+ * 파일 목적·업무: 공식 투입 근거에 따른 이월 대상 검토.
+ * 입력: 각 테스트의 가상 계정·원본·날짜·금액. 출력: 기대값/거부 결과의 비교와 실패 위치.
+ * 회사 정책: docs/BUSINESS_RULES.md 및 기존 파일의 Issue 근거를 적용. 미확정 값을 실제 원본/승인으로 간주하지 않음.
+ * 데이터 연결: 참조 모듈 node:test, node:assert/strict, node:fs, ./leave-fixture, ./domain-fixture, ./project-fixture.
+ * 권한·보안: 거부되어야 할 입력도 검증한다. 합성 테스트 성공은 실제 계정 권한 부여가 아니다.
+ * 예외 처리: 거부·경계값은 테스트별 기대값으로 판정; 실패를 무시하거나 기대값을 임의 완화하지 않는다.
+ * 변경 시 영향: 이 파일을 읽거나 실행하는 호출부와 관련 테스트를 함께 확인. SQL/원본 이력은 별도 설명 문서와 대조.
+ */
+/**
+ * [업무 안내 · Issue #67]
+ * 공식 투입 근거에 따른 이월 대상 검토: 가상 입력의 정상 결과와 권한·오류 결과를 비교한다. 운영 원본이나 실제 지급을 사용하지 않는다.
+ * 관련 정책: #4, #35, #67 (원장·출근 근거·미확정 지급 금지). 오류·예외는 호출자에게 전달하며 접근 범위를 넓혀 해결하지 않는다.
+ */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -5,7 +20,9 @@ import {leaveDatabase} from './leave-fixture';
 import {asUser,personId} from './domain-fixture';
 import {colleagueId,secondProjectId} from './project-fixture';
 import {carryoverGuidance,type CarryoverCase} from '../src/lib/carryover/types';
+/** setup: 가상 입력의 정상 결과와 권한·오류 결과를 비교한다. 운영 원본이나 실제 지급을 사용하지 않는다. 관련 변경은 #4, #35, #67 (원장·출근 근거·미확정 지급 금지) 및 호출부 테스트와 함께 확인한다. */
 async function setup(date='2026-11-30'){const db=await leaveDatabase();await db.exec(readFileSync('supabase/migrations/20261125133312_carryover_review.sql','utf8'));await db.exec(`create or replace function public.leave_today() returns date language sql stable as $$select date '${date}'$$`);return db;}
+/** capture: 가상 입력의 정상 결과와 권한·오류 결과를 비교한다. 운영 원본이나 실제 지급을 사용하지 않는다. 관련 변경은 #4, #35, #67 (원장·출근 근거·미확정 지급 금지) 및 호출부 테스트와 함께 확인한다. */
 const capture=(db:Awaited<ReturnType<typeof setup>>,employee=personId,mode='NOV30_SNAPSHOT',version=0,role='admin',year=2026)=>asUser(db,role,tx=>tx.query<{id:string}>('select capture_carryover_evidence($1,$2,$3,$4,$5,$6,$7) as id',[employee,year,mode,'검증 원본: 11월 30일 투입대장 17행',`${year}-12-20`,version,true]));
 test('Nov30 captures actual active paid-project evidence; snapshots and review never change leave balances',async()=>{const db=await setup();try{
  const ledger=(await db.query('select * from leave_ledger order by id')).rows;

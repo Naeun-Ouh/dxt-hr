@@ -1,3 +1,18 @@
+/**
+ * [최종 사용자 리뷰 안내]
+ * 파일 목적·업무: 권한에 따른 메뉴·화면 진입과 공통 작업 공간.
+ * 입력: 아래 함수 인자와 호출부의 인증된 업무 요청. 출력: 반환 자료 또는 오류; 구체적 구조는 함수의 반환문/타입을 기준으로 함.
+ * 회사 정책: docs/BUSINESS_RULES.md 및 기존 파일의 Issue 근거를 적용. 미확정 값을 실제 원본/승인으로 간주하지 않음.
+ * 데이터 연결: 참조 모듈 ./permissions.
+ * 권한·보안: docs/PERMISSIONS.md의 호출자 범위와 서버/DB 검사를 유지한다. 오류 해결을 위해 권한을 넓히지 않는다.
+ * 예외 처리: 누락·잘못된 값의 처리는 아래 검증/오류 분기를 따른다. 비밀정보를 오류 메시지나 로그에 추가하지 않는다.
+ * 변경 시 영향: AppRoute, ROUTES, resolveRoute, navigationFor, safeReturnPath의 호출부·표시/저장 형식와 관련 테스트를 함께 확인. SQL/원본 이력은 별도 설명 문서와 대조.
+ */
+/**
+ * [업무 안내 · Issue #67]
+ * 권한에 따른 메뉴·화면 진입과 공통 작업 공간: 공통 형식·설정·표현을 제공한다. 변경 시 호출 화면과 회귀 테스트의 호환성을 확인한다.
+ * 관련 정책: #35, #67 및 docs/PERMISSIONS.md. 오류·예외는 호출자에게 전달하며 접근 범위를 넓혀 해결하지 않는다.
+ */
 import { can, type Capability, type Principal } from "./permissions";
 export interface AppRoute {
   path: string;
@@ -7,9 +22,12 @@ export interface AppRoute {
   icon: string;
   hideWhen?: Capability;
 }
+/** employee: 공통 형식·설정·표현을 제공한다. 변경 시 호출 화면과 회귀 테스트의 호환성을 확인한다. 관련 변경은 #35, #67 및 docs/PERMISSIONS.md 및 호출부 테스트와 함께 확인한다. */
 const employee = (path: string, title: string, group?: string, icon = "CircleX"): AppRoute => ({ path, title, group, icon, capability: "EMPLOYEE_ACCESS" });
+/** managed: 공통 형식·설정·표현을 제공한다. 변경 시 호출 화면과 회귀 테스트의 호환성을 확인한다. 관련 변경은 #35, #67 및 docs/PERMISSIONS.md 및 호출부 테스트와 함께 확인한다. */
 const managed = (path: string, title: string, capability: Capability, group: string, icon: string): AppRoute => ({ path, title, capability, group, icon });
 export const ROUTES: AppRoute[] = [
+  managed("/admin/payroll", "급여·상여 기록", "PAYROLL_READ", "관리", "FolderLock"),
   managed("/admin/career", "커리어 관리", "CAREER_PROFILE_READ", "관리", "Users2"),
   {path:"/admin/leave/simulation",title:"연차 산정 검토",capability:"LEAVE_MANAGE",icon:"CalendarCog"},
   {path:"/admin/leave/benefits",title:"대휴·이월 반영 검토",capability:"LEAVE_MANAGE",icon:"CalendarCog"},
@@ -92,6 +110,7 @@ export const ROUTES: AppRoute[] = [
   { path: "/family-events/review", title: "대표자 경조사 접수", capability: "FAMILY_EVENT_REVIEW", icon: "Heart" },
   { path: "/family-events/review/[id]", title: "경조사 접수 상세", capability: "FAMILY_EVENT_REVIEW", icon: "Heart" },
 ];
+/** resolveRoute: 공통 형식·설정·표현을 제공한다. 변경 시 호출 화면과 회귀 테스트의 호환성을 확인한다. 관련 변경은 #35, #67 및 docs/PERMISSIONS.md 및 호출부 테스트와 함께 확인한다. */
 export function resolveRoute(path: string): AppRoute | undefined {
   const segments = path.split("/");
   return ROUTES.find(route => route.path === path) ?? ROUTES.find(route => {
@@ -99,9 +118,11 @@ export function resolveRoute(path: string): AppRoute | undefined {
     return expected.length === segments.length && expected.every((segment, i) => segment === "[id]" ? /^[a-zA-Z0-9_-]+$/.test(segments[i]) && segments[i] !== "new" : segment === segments[i]);
   });
 }
+/** navigationFor: 공통 형식·설정·표현을 제공한다. 변경 시 호출 화면과 회귀 테스트의 호환성을 확인한다. 관련 변경은 #35, #67 및 docs/PERMISSIONS.md 및 호출부 테스트와 함께 확인한다. */
 export function navigationFor(principal: Principal): AppRoute[] {
   return ROUTES.filter(route => route.group && can(principal, route.capability) && !(route.hideWhen && can(principal, route.hideWhen)));
 }
+/** safeReturnPath: 공통 형식·설정·표현을 제공한다. 변경 시 호출 화면과 회귀 테스트의 호환성을 확인한다. 관련 변경은 #35, #67 및 docs/PERMISSIONS.md 및 호출부 테스트와 함께 확인한다. */
 export function safeReturnPath(value: unknown): string {
   return typeof value === "string" && resolveRoute(value) ? value : "/";
 }

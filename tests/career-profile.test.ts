@@ -1,3 +1,18 @@
+/**
+ * [최종 사용자 리뷰 안내]
+ * 파일 목적·업무: 직원이 작성하는 개인 경력과 프로필.
+ * 입력: 각 테스트의 가상 계정·원본·날짜·금액. 출력: 기대값/거부 결과의 비교와 실패 위치.
+ * 회사 정책: docs/BUSINESS_RULES.md 및 기존 파일의 Issue 근거를 적용. 미확정 값을 실제 원본/승인으로 간주하지 않음.
+ * 데이터 연결: 참조 모듈 node:test, node:assert/strict, node:fs, node:crypto, ./project-fixture, ./domain-fixture.
+ * 권한·보안: 거부되어야 할 입력도 검증한다. 합성 테스트 성공은 실제 계정 권한 부여가 아니다.
+ * 예외 처리: 거부·경계값은 테스트별 기대값으로 판정; 실패를 무시하거나 기대값을 임의 완화하지 않는다.
+ * 변경 시 영향: 이 파일을 읽거나 실행하는 호출부와 관련 테스트를 함께 확인. SQL/원본 이력은 별도 설명 문서와 대조.
+ */
+/**
+ * [업무 안내 · Issue #67]
+ * 직원이 작성하는 개인 경력과 프로필: 가상 입력의 정상 결과와 권한·오류 결과를 비교한다. 운영 원본이나 실제 지급을 사용하지 않는다.
+ * 관련 정책: #63, #35, #67 (공식 투입과 개인 Career 독립). 오류·예외는 호출자에게 전달하며 접근 범위를 넓혀 해결하지 않는다.
+ */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -10,6 +25,7 @@ import {careerWorkbook} from '../src/lib/career/export';
 import {elapsedMonths} from '../src/lib/career/types';
 const values={project_id:projectId,prior_project_name:'',source_kind:'DXT',start_date:'2020-01-01',end_date:'2020-03-01',job_function:'',role:'',responsibilities:'',skills:[]};
 const profile={first_it_start:'2010-01-01',education:['TEST 대학'],prior_employment:['TEST 이전 회사'],certificates:[],role_tags:['분석'],skill_tags:['SQL']};
+/** database: 가상 입력의 정상 결과와 권한·오류 결과를 비교한다. 운영 원본이나 실제 지급을 사용하지 않는다. 관련 변경은 #63, #35, #67 (공식 투입과 개인 Career 독립) 및 호출부 테스트와 함께 확인한다. */
 async function database(){const db=await projectDatabase();for(const file of ['20261130023630_project_career_access.sql','20261130023712_independent_career_profiles.sql'])await db.exec(readFileSync('supabase/migrations/'+file,'utf8'));return db;}
 test('independent career preserves legacy snapshot, owns dates, atomic batch and profile confirmation',async()=>{const db=await database();try{
  const before=(await db.query('select * from project_assignment order by id')).rows;
