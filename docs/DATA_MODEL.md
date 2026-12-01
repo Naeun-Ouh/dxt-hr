@@ -412,3 +412,10 @@ uniqueness constraint. See `PHASE_4B_SOURCES_BIRTHDAY.md`.
 - `career.project_id`/prior project name plus own dates: official assignment is optional legacy provenance, never synchronized. Existing linked records retain known dates as a one-time snapshot marked for review; unknowns remain unknown.
 - `career_profile`: bounded education/employment/certificate/tag arrays, first IT start, update request and self-confirmation version/timestamps. Official assignment and private HR records are not modified.
 - Four additive local migrations; actual application and import require separate approval. See `ISSUE_63_CAREER.md` and `ISSUE_63_MIGRATION_PREVIEW.md` for export and synthetic dry-run boundaries.
+
+### Master review follow-up (PR #65 baseline)
+
+- Organization responsibility uses nullable `organization.responsible_employee_id` and `responsible_since`. Both are specified together; changing them records previous/current values in the existing audit log. This is organizational context, never an application-role grant.
+- `project_contract.start_date/end_date` are nullable contract periods, distinct from contract date and official Assignment dates. Commercial revisions preserve these values; old import payloads without period fields preserve existing dates.
+- `project.catalog_visible` controls new personal Career selection. Existing personal references remain readable/editable when a project is hidden. New hidden-project references are rejected by DB trigger. Only CEO can change publication through a version-checked RPC.
+- `review_legacy_expense_project` lets CEO approve an initial link or correction with expected previous project and a reason. It reuses the migration batch snapshot/lock and append-only mapping event (previous project + actor), changing no original transaction, amount or provenance. Rollback retains mapping evidence. Offline import remains owner-only.

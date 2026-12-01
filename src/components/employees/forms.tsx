@@ -100,11 +100,14 @@ export function PrivatePanel({ id, version, hasBirth }: { id: string; version: n
     </SectionCard><aside className="form-side"><SectionCard className="helper-card"><h2>접근 권한</h2><dl className="access-policy"><dt>대표</dt><dd>전체 조회</dd><dt>지정 관리자</dt><dd>전체 조회</dd></dl></SectionCard><section className="privacy-note"><h2>보안 저장</h2><p>민감정보는 일반 프로필과 분리하여 암호화해 저장하며, 화면에서는 기본적으로 숨겨집니다.</p></section></aside></div>
   </>;
 }
-export function OrganizationForm({ organization, organizations }: { organization?: Organization; organizations: Organization[] }) {
+export function OrganizationForm({ organization, organizations, people = [] }: { organization?: Organization; organizations: Organization[]; people?: {id:string;name:string}[] }) {
   const [state, action, pending] = useActionState(saveOrganization.bind(null, organization?.id || null), {} as FormState);
   return <form action={action} className="surface form-section"><h2>{organization ? "조직 수정" : "조직 등록"}</h2><Feedback state={state} /><input type="hidden" name="version" value={organization?.version || 0} />
     <div className="field-grid"><Field name="name" label="조직명" value={organization?.name} required state={state} /><Field name="type" label="유형 (선택사항)" value={organization?.type} maxLength={50} state={state} />
-      <label className="field"><span>상위 조직</span><select aria-label="상위 조직" name="parent_id" defaultValue={organization?.parent_id || ""}><option value="">최상위 조직</option>{organizations.filter(o => o.id !== organization?.id).map(o => <option key={o.id} value={o.id}>{o.name}</option>)}</select></label></div>
+      <label className="field"><span>상위 조직</span><select aria-label="상위 조직" name="parent_id" defaultValue={organization?.parent_id || ""}><option value="">최상위 조직</option>{organizations.filter(o => o.id !== organization?.id).map(o => <option key={o.id} value={o.id}>{o.name}</option>)}</select></label>
+      <label className="field"><span>조직 책임자 (권한과 별도)</span><select aria-label="조직 책임자" name="responsible_employee_id" defaultValue={organization?.responsible_employee_id || ""}><option value="">미확정</option>{people.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
+      <Field name="responsible_since" label="책임자 적용 시작일" type="date" value={organization?.responsible_since} state={state}/></div>
+    <p>책임자와 상하위 관계는 확인된 정보만 입력합니다. 저장해도 로그인·승인 권한은 바뀌지 않습니다.</p>
     <div className="button-row"><Button variant="primary" loading={pending}>{pending ? "저장 중…" : "조직 저장"}</Button>{organization && <Link className="button" href="/organization">취소</Link>}</div>
   </form>;
 }

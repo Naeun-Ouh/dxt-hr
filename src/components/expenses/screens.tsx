@@ -1,3 +1,6 @@
+import {requireCapability} from '@/lib/auth/access';
+import {can} from '@/lib/permissions';
+import {employeeClient} from '@/lib/employees/data';
 import { LegacyExpenseReview } from './legacy-review';
 import { StatusTag } from '@/components/ui/primitives';
 import { expenseMigrationBatches, ownPaymentCards, ownRoutePresets } from '@/lib/expenses/data';
@@ -49,7 +52,14 @@ export async function ExpenseEditor({id,query}:{id?:string;query:SearchParams}) 
 }
 export async function ExpenseDetail({id,query,admin=false}:{id:string;query:SearchParams;admin?:boolean}) {
  const [{claim,items,attachments},options]=await Promise.all([expenseDetail(id,admin),expenseOptions()]);const person=options.employees.find(e=>e.id===claim.employee_id);
- if(claim.status==='LEGACY')return <LegacyExpenseReview claim={claim} items={items} admin={admin}/>;
+ if(claim.status==='LEGACY'){
+  const principal=await requireCapability('EMPLOYEE_ACCESS');let mapping;
+  if(admin&&can(principal,'PROJECT_MANAGE')){
+   const db=await employeeClient();const [projects,events]=await Promise.all([db.from('project').select('id,name').eq('catalog_visible',true).order('name'),db.from('expense_migration_project_event').select('item_id,project_id,previous_project_id,recorded_at,reason').in('item_id',items.map(i=>i.id)).order('recorded_at')]);
+   if(projects.error||events.error)throw new Error('프로젝트 검토 정보를 불러오지 못했습니다.');mapping={projects:projects.data,events:events.data};
+  }
+  return <LegacyExpenseReview claim={claim} items={items} admin={admin} mapping={mapping}/>;
+ }
  const problems=[...claimProblems(claim.usage_month,claim.late_reason,claim.submitted_at?localDate(claim.submitted_at):undefined),...items.flatMap(i=>itemProblems(i,items))];
  return <><div className="page-heading heading-row"><div><h1>{claim.usage_month.slice(0,7)} 경비 상세</h1><p>{person?.name} · 합계 {money(items.reduce((s,i)=>s+i.amount,0))} · <Badge claim={claim}/></p></div><Link className="button" href={`${admin?'/admin':''}/expenses?month=${claim.usage_month.slice(0,7)}`}>목록</Link></div>{query.saved&&<p className="success-banner" role="status">저장했습니다.</p>}
  {admin&&<ExpenseGrid accounts={options.accounts} month={claim.usage_month.slice(0,7)} initialClaim={claim} initialItems={items} initialAttachments={attachments} employees={options.employees} projects={options.projects} admin employeeName={person?.name}/>}

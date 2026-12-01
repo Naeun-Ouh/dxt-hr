@@ -59,5 +59,9 @@ export function organizationInput(form: FormData) {
   if (parent_id && !isUuid(parent_id)) errors.parent_id = "상위 조직을 다시 선택해 주세요.";
   if (type.length > 50) errors.type = "50자 이내로 입력해 주세요.";
   if (Object.keys(errors).length) throw new ValidationError(errors);
-  return { name, parent_id: parent_id || null, type: type || null };
+  const responsible_employee_id = text(form, "responsible_employee_id"), responsible_since = text(form, "responsible_since");
+  if (responsible_employee_id && !isUuid(responsible_employee_id)) errors.responsible_employee_id = "책임자를 다시 선택해 주세요.";
+  if (Boolean(responsible_employee_id) !== Boolean(responsible_since) || (responsible_since && !validDate(responsible_since))) errors.responsible_since = "책임자와 적용 시작일을 함께 입력하거나 모두 비워 주세요.";
+  if (Object.keys(errors).length) throw new ValidationError(errors);
+  return { name, parent_id: parent_id || null, type: type || null, responsible_employee_id: responsible_employee_id || null, responsible_since: responsible_since || null };
 }

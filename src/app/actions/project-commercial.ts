@@ -20,3 +20,10 @@ export async function uploadProjectDocument(contractId:string,form:FormData):Pro
  await requireCapability('PROJECT_MANAGE');if(!isUuid(contractId))return {error:'계약을 확인해 주세요.'};
  try{const file=form.get('file');if(!(file instanceof File))throw new Error('문서를 선택해 주세요.');const {bytes,hash}=await validateDocument(file);const client=await employeeClient(),id=randomUUID();const {data:path,error}=await client.rpc('reserve_project_document',{p_id:id,p_contract:contractId,p_filename:file.name,p_mime:file.type,p_size:file.size,p_sha256:hash});if(error||typeof path!=='string')return failed(error);await uploadProjectObject(path,bytes,file.type);await finishVerifiedProjectDocument({id,filename:file.name,mime_type:file.type,storage_path:path,sha256:hash,byte_size:bytes.length});revalidatePath('/admin/projects','layout');return {ok:true};}catch(e){return failed(e);}
 }
+export async function setCatalogVisibility(projectId:string,version:number,visible:boolean):Promise<{error?:string;ok?:boolean}>{
+ await requireCapability('PROJECT_MANAGE');
+ if(!isUuid(projectId)||!Number.isInteger(version)||version<1||typeof visible!=='boolean')return {error:'프로젝트를 확인해 주세요.'};
+ const {error}=await(await employeeClient()).rpc('set_project_catalog_visibility',{p_id:projectId,p_version:version,p_visible:visible});
+ if(error)return {error:'저장하지 못했습니다. 권한과 최신 버전을 확인해 주세요.'};
+ revalidatePath('/admin/projects','layout');revalidatePath('/career');return {ok:true};
+}
