@@ -1,6 +1,6 @@
 import {test,expect} from '@playwright/test';
 import {loginAs,tokenFor} from './fixtures';
-const project='30000000-0000-4000-8000-000000000001';
+const project='30000000-0000-4000-8000-000000000002';
 test('CEO persists contract periods and controls researcher catalog without changing history',async({page,context})=>{
  await loginAs(context,'ceo');await page.goto(`/admin/projects/${project}`);await page.getByRole('button',{name:'+ 계약 추가',exact:true}).click();
  await page.getByLabel(/계약 \d+ 계약명/).last().fill('합성 기간 검토');await page.getByLabel(/계약 \d+ 시작일/).last().fill('2026-01-01');await page.getByLabel(/계약 \d+ 종료일/).last().fill('2026-12-31');await page.getByRole('button',{name:/일괄 저장/}).click();await expect(page.getByRole('button',{name:'일괄 저장',exact:true})).toBeDisabled();await page.reload();await expect(page.getByLabel(/계약 \d+ 종료일/).last()).toHaveValue('2026-12-31');await expect(page.getByLabel(/계약 \d+ 금액/).last()).toHaveValue('');
