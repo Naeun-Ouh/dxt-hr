@@ -262,3 +262,9 @@ Organization responsibility editing retains `EMPLOYEE_MANAGE` (ADMIN/CEO); it gr
 PAYROLL_READ와 PAYROLL_MANAGE는 ADMIN/CEO에게 **별도로 명시 지정**하는 권한이다. CEO/HR Private도 자동 상속하지 않는다. 관리는 READ도 필요하며 실제 계정에 권한을 부여하는 migration은 없다. 직원/팀장/IT/경비관리자는 급여 행·암호문·Export에 접근하지 못한다. 서버 권한과 DB `has_payroll_capability`/RLS를 함께 사용한다. 급여 기록은 append-only 정정이며 금액·근거를 기존 HR 키로 암호화한다. 실제 지급 기능이 아니다.
 
 퇴직증명서는 기존 HR_CERTIFICATE_MANAGE에서만 요청·발급한다. Employee INACTIVE와 기존 offboarding의 확인된 퇴사일을 사용하며, 퇴사 계정 로그인이나 문서 Storage 접근을 확대하지 않는다. 기존 재직증명서의 자기 요청 정책은 유지한다.
+
+## Issue #67 추가 정정 — 2026-12-02
+
+근거: [Product Owner 정정](https://github.com/Naeun-Ouh/dxt-hr/issues/67#issuecomment-7331171544). 충돌하는 이전 행별 경비 프로젝트 입력 설명보다 우선합니다.
+
+Set 설정도 본인 경비의 기존 수정권한만 사용한다. 관리자 조회가 타인 Set 수정 권한을 만들지 않는다. 프로젝트 검색 결과는 공개 ID/명칭과 본인의 투입기간만 포함하고 계약금액·타인 투입은 공개하지 않는다. LEGACY 프로젝트 정정은 기존 CEO 전용 승인·감사 경로를 유지한다. 공통 금액 UI는 권한/암호화를 우회하지 않는다.

@@ -121,8 +121,10 @@ export async function saveExpenseGrid(payload:string) {
   await session.ready();
   if(payload.length>1500000)throw new Error('입력 데이터가 너무 큽니다.');
   const value=JSON.parse(payload);
-  if(!value||Object.keys(value).some(k=>!['claimId','month','version','items','deleted','reason'].includes(k))||!/^\d{4}-(0[1-9]|1[0-2])$/.test(value.month)||!Number.isInteger(value.version)||value.version<0||typeof value.reason!=='string'||value.reason.length>2000||!Array.isArray(value.items)||value.items.length>500||!Array.isArray(value.deleted)||value.deleted.length>500)throw new Error('일괄 저장 형식을 확인해 주세요.');
-  if(value.claimId)await session.ownClaim(value.claimId);
+  if(!value||Object.keys(value).some(k=>!['claimId','month','version','items','deleted','reason','projectRelated','projectId'].includes(k))||!/^\d{4}-(0[1-9]|1[0-2])$/.test(value.month)||!Number.isInteger(value.version)||value.version<0||typeof value.reason!=='string'||value.reason.length>2000||!Array.isArray(value.items)||value.items.length>500||!Array.isArray(value.deleted)||value.deleted.length>500)throw new Error('일괄 저장 형식을 확인해 주세요.');
+  const claim=value.claimId?await session.ownClaim(value.claimId):null;
+  if(typeof value.projectRelated!=='boolean'||value.projectRelated!==!!value.projectId||value.projectId&&!isUuid(value.projectId))throw new Error('Set 프로젝트 선택을 확인하세요.');
+  if(value.projectId&&value.projectId!==claim?.project_id){const {data,error}=await session.client.rpc('expense_project_options');if(error||!data?.some((p:{id:string})=>p.id===value.projectId))throw new Error('공개 프로젝트를 선택하세요.');}
   const {gridProblems}=await import('@/lib/expenses/grid');
   const keys=['id','version','usage_date','expense_type','merchant','description','account_category','amount','evidence_type','payment_method','payment_card_id','project_id','trip_context','notes','attachment_id','attendees','vehicle','legacy_summary','import_filename','import_origin'];
   for(const row of value.items){if(!row||Object.keys(row).some(k=>!keys.includes(k))||!isUuid(row.id)||!Number.isInteger(row.version)||row.version<0||!Array.isArray(row.attendees)||['usage_date','merchant','description','account_category','notes','trip_context'].some(k=>typeof row[k]!=='string'))throw new Error('행 입력 형식을 확인해 주세요.');}
@@ -130,7 +132,7 @@ export async function saveExpenseGrid(payload:string) {
   for(const row of value.items)if(row.payment_card_id&&!cards.some(c=>c.id===row.payment_card_id&&c.active))throw new Error('본인의 활성 카드를 선택해 주세요. 비활성 카드는 새 저장에 사용할 수 없습니다.');
   const errors=[...claimProblems(value.month,value.reason),...value.items.flatMap((r:ItemInput)=>gridProblems(r,value.items,value.month))].filter(p=>p.severity==='ERROR');
   if(errors.length)throw new Error(errors.map(p=>p.message).join(' '));
-  const {data:id,error}=await session.client.rpc('save_expense_grid',{p_claim:value.claimId||null,p_month:value.month+'-01',p_version:value.version,p_items:value.items,p_deleted:value.deleted,p_reason:value.reason});if(error)throw error;
+  const {data:id,error}=await session.client.rpc('save_expense_set',{p_related:value.projectRelated,p_project:value.projectId||null,p_claim:value.claimId||null,p_month:value.month+'-01',p_version:value.version,p_items:value.items,p_deleted:value.deleted,p_reason:value.reason});if(error)throw error;
   revalidatePath('/expenses');return {detail:await session.detail(id)};
  }catch(e){return failure(e);}
 }

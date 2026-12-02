@@ -14,6 +14,7 @@
  * 관련 정책: #26, #62, #67 (월별 증빙·지급 잠금·LEGACY 원본 보존). 오류·예외는 호출자에게 전달하며 접근 범위를 넓혀 해결하지 않는다.
  */
 'use client';
+import {formatMoney} from '@/lib/money';
 import {checkExpenseUpload} from '@/lib/expenses/transport';
 import {useRef,useState} from 'react';
 import {Modal} from '@/components/ui/workspace';
@@ -33,7 +34,7 @@ export function ExpenseImport({open,month,onClose,onApply}:{open:boolean;month:s
  <button className="button" disabled={busy}>{busy?'분석 중…':'Grid 미리보기'}</button>
  {preview&&<section aria-label="Excel 미리보기"><h3>{preview.items.length}행 · 오류 {preview.problems.filter(p=>p.severity==='ERROR').length} · 확인 {preview.problems.filter(p=>p.severity==='WARNING').length}</h3>
  <ul>{preview.problems.map((p,i)=><li key={i} className={p.severity==='ERROR'?'form-error':'expense-warning'}>{p.origin} · {p.message}</li>)}</ul>
- <div className="table-scroll"><table><thead><tr><th>사용일</th><th>사용처</th><th>금액</th><th>결제카드</th></tr></thead><tbody>{preview.items.map(i=><tr key={i.id}><td>{i.usage_date||'사용일 입력 필요'}</td><td>{i.merchant}</td><td>{Number.isFinite(i.amount)?i.amount.toLocaleString('ko-KR'):'금액 확인'}</td><td>{i.payment_card_error||i.payment_card_label||(i.payment_method==='CASH'?'현금':'개인카드(미지정)')}</td></tr>)}</tbody></table></div>
+ <div className="table-scroll"><table><thead><tr><th>사용일</th><th>사용처</th><th>금액</th><th>결제카드</th></tr></thead><tbody>{preview.items.map(i=><tr key={i.id}><td>{i.usage_date||'사용일 입력 필요'}</td><td>{i.merchant}</td><td>{Number.isFinite(i.amount)?formatMoney(i.amount):'금액 확인'}</td><td>{i.payment_card_error||i.payment_card_label||(i.payment_method==='CASH'?'현금':'개인카드(미지정)')}</td></tr>)}</tbody></table></div>
  <p className="grid-help">반영 후 Grid에서 입력 오류를 수정할 수 있습니다. 일괄 저장 전에는 DB에 저장되지 않습니다.</p>
  <button type="button" className="button primary" disabled={busy||!preview.items.length||needsDate||preview.problems.some(p=>p.code==='SCHEMA'&&p.severity==='ERROR')} onClick={()=>{try{onApply(preview.items,mode);close();}catch(e){setError((e as Error).message);}}}>Grid에 반영</button>
  </section>}<button type="button" className="button" onClick={close}>취소</button></form></Modal>;

@@ -63,11 +63,11 @@ test('private values never reach initial HTML, reveal is explicit, updates prese
  await page.screenshot({path:'docs/screenshots/phase2-private-masked.png',fullPage:true});
  await page.getByRole('button',{name:'민감정보 열람',exact:true}).click();await expect(page.getByText('000-test-123',{exact:true})).toBeVisible();
  await page.getByRole('button',{name:'다시 숨기기'}).click();await expect(page.getByText('000-test-123',{exact:true})).toHaveCount(0);
- await page.getByRole('button',{name:'수정',exact:true}).click();await page.locator('input[name="salary"]').fill('61000000');
+ await page.getByRole('button',{name:'수정',exact:true}).click();await page.getByLabel('연봉',{exact:true}).fill('61000000');
  await page.getByRole('button',{name:'민감정보 저장'}).click();await expect(page.getByRole('status')).toHaveText('민감정보가 저장되었습니다.');
- await page.getByRole('button',{name:'민감정보 열람',exact:true}).click();await expect(page.getByText('61000000',{exact:true})).toBeVisible();await expect(page.getByText('000-test-123',{exact:true})).toBeVisible();
- await page.clock.fastForward(61000);await expect(page.getByText('61000000',{exact:true})).toHaveCount(0);
- await loginAs(context,'designated');await page.goto(`/admin/employees/${id}/private`);await page.getByRole('button',{name:'민감정보 열람',exact:true}).click();await expect(page.getByText('61000000',{exact:true})).toBeVisible();
+ await page.getByRole('button',{name:'민감정보 열람',exact:true}).click();await expect(page.getByText('61,000,000',{exact:true})).toBeVisible();await expect(page.getByText('000-test-123',{exact:true})).toBeVisible();
+ await page.clock.fastForward(61000);await expect(page.getByText('61,000,000',{exact:true})).toHaveCount(0);
+ await loginAs(context,'designated');await page.goto(`/admin/employees/${id}/private`);await page.getByRole('button',{name:'민감정보 열람',exact:true}).click();await expect(page.getByText('61,000,000',{exact:true})).toBeVisible();
  await loginAs(context,'admin');expect((await page.goto(`/admin/employees/${id}/private`))!.status()).toBe(404);
 });
 test('organizations can be created and renamed; concurrent employee forms reject stale writes',async({page,context})=>{
@@ -96,7 +96,7 @@ test('server actions recheck the current role even from an already-open private 
  await page.getByRole('button',{name:'민감정보 열람',exact:true}).click();
  await expect(page.getByRole('heading',{name:'페이지를 찾을 수 없습니다'})).toBeVisible();
  await loginAs(context,'ceo');await page.goto(`/admin/employees/${id}/private`);await page.getByRole('button',{name:'수정',exact:true}).click();
- await page.locator('input[name="salary"]').fill('999');await loginAs(context,'admin');
+ await page.getByLabel('연봉',{exact:true}).fill('999');await loginAs(context,'admin');
  await page.getByRole('button',{name:'민감정보 저장'}).click();
  await expect(page.getByRole('heading',{name:'페이지를 찾을 수 없습니다'})).toBeVisible();
  await page.unroute('**/admin/employees/**');

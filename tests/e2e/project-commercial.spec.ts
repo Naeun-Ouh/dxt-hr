@@ -22,13 +22,13 @@ test('CEO commercial grid pastes exact inputs, previews Excel, stores versioned 
  await page.getByRole('button',{name:'+ 계약 추가',exact:true}).click();
  const title=page.getByLabel(/계약 \d+ 계약명/).last();
  await title.evaluate((el)=>{const dt=new DataTransfer();dt.setData('text/plain','합성 CEO 계약\t2026-11-30\t123456.78\tKRW\tEXCLUDED\tVERIFIED\t합성 계약 확인');el.dispatchEvent(new ClipboardEvent('paste',{clipboardData:dt,bubbles:true,cancelable:true}));});
- await expect(title).toHaveValue('합성 CEO 계약');await expect(page.getByLabel(/계약 \d+ 금액/).last()).toHaveValue('123456.78');
+ await expect(title).toHaveValue('합성 CEO 계약');await expect(page.getByLabel(/계약 \d+ 금액/).last()).toHaveValue('123,456.78');
  await page.getByRole('button',{name:'+ 월별 행 추가'}).click();await page.getByLabel(/월별 \d+ 귀속월/).last().fill('2026-06');await page.getByLabel(/월별 \d+ M\/M/).last().fill('0.25');await page.getByRole('button',{name:/일괄 저장/}).click();
- await expect(page.getByRole('button',{name:'일괄 저장',exact:true})).toBeDisabled();await page.reload();await expect(page.getByLabel(/계약 \d+ 금액/).last()).toHaveValue('123456.78');await expect(page.getByLabel(/월별 \d+ M\/M/).last()).toHaveValue('0.25');
+ await expect(page.getByRole('button',{name:'일괄 저장',exact:true})).toBeDisabled();await page.reload();await expect(page.getByLabel(/계약 \d+ 금액/).last()).toHaveValue('123,456.78');await expect(page.getByLabel(/월별 \d+ M\/M/).last()).toHaveValue('0.25');
  const template=await context.request.get(`/api/projects/${project}/excel?template=1`);expect(template.status()).toBe(200);expect(template.headers()['cache-control']).toBe('private, no-store');
  const exported=await context.request.get(`/api/projects/${project}/excel`);expect(exported.status()).toBe(200);
  await page.getByLabel('프로젝트 Excel 가져오기',{exact:true}).setInputFiles({name:'synthetic.xlsx',mimeType:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',buffer:await exported.body()});
- await expect(page.getByRole('dialog',{name:'Excel 가져오기 미리보기'})).toBeVisible();await expect(page.getByRole('dialog')).toContainText('123456.78');await page.getByRole('button',{name:'작업표에 적용'}).click();
+ await expect(page.getByRole('dialog',{name:'Excel 가져오기 미리보기'})).toBeVisible();await expect(page.getByRole('dialog')).toContainText('123,456.78');await page.getByRole('button',{name:'작업표에 적용'}).click();
  if(await page.getByRole('button',{name:/일괄 저장/}).isEnabled()){await page.getByRole('button',{name:/일괄 저장/}).click();await expect(page.getByRole('button',{name:'일괄 저장',exact:true})).toBeDisabled();}
  const pdf=await PDFDocument.create();pdf.addPage();const bytes=Buffer.from(await pdf.save());
  for(const name of ['synthetic-contract-v1.pdf','synthetic-contract-v2.pdf']){await page.getByLabel(/계약 \d+ 문서 추가/).last().setInputFiles({name,mimeType:'application/pdf',buffer:bytes});await expect(page.getByRole('link',{name:new RegExp(name.replaceAll('.','\\.'))})).toBeVisible();}
@@ -37,7 +37,7 @@ test('CEO commercial grid pastes exact inputs, previews Excel, stores versioned 
  const privatePath=await page.getByRole('link',{name:/synthetic-contract-v1/}).getAttribute('href');
  await page.getByRole('button',{name:'프로젝트 보관',exact:true}).click();await expect(page.getByText('보관된 프로젝트',{exact:true})).toBeVisible();await expect(page.getByRole('button',{name:'+ 계약 추가'})).toHaveCount(0);await expect(page.getByRole('link',{name:/synthetic-contract-v1/})).toBeVisible();
  await page.getByRole('button',{name:'보관 해제',exact:true}).click();await expect(page.getByRole('button',{name:'+ 계약 추가'})).toBeVisible();
- await page.goto('/admin/projects?year=2026');await expect(page.getByRole('heading',{name:'2026년 계약 현황'})).toBeVisible();await expect(page.getByRole('cell',{name:'123456.78',exact:true})).toBeVisible();await page.screenshot({path:'docs/screenshots/issue63-project-summary.png',fullPage:true});
+ await page.goto('/admin/projects?year=2026');await expect(page.getByRole('heading',{name:'2026년 계약 현황'})).toBeVisible();await expect(page.getByRole('cell',{name:'123,456.78',exact:true})).toBeVisible();await page.screenshot({path:'docs/screenshots/issue63-project-summary.png',fullPage:true});
  const docId=privatePath!.split('/').at(-1);const record=await context.request.get(`http://localhost:54329/rest/v1/project_contract_document?select=storage_path&id=eq.${docId}`,{headers:{Authorization:'Bearer '+tokenFor('ceo')}});const [doc]=await record.json();
  for(const user of ['ceo','admin','employee']){const headers={Authorization:'Bearer '+tokenFor(user)};expect((await context.request.post('http://localhost:54329/rest/v1/rpc/finish_project_document',{headers,data:{p_id:docId,p_sha256:'a'.repeat(64),p_size:bytes.length,p_mime:'application/pdf'}})).ok()).toBeFalsy();}
 

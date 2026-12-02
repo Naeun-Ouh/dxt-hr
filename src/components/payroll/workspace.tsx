@@ -15,6 +15,8 @@
  */
 'use client';
 /** 급여·상여·연봉 변경을 한 목록에서 검토한다. 정정은 새 버전이며, 원본 기록을 삭제하지 않는다. */
+import {MoneyInput} from '@/components/ui/money-input';
+import {formatMoney} from '@/lib/money';
 import {useState,useTransition} from 'react';
 import {useRouter} from 'next/navigation';
 import {PageHeader,Button,DataTable,SummaryStrip,SummaryCard,Alert} from '@/components/ui/primitives';
@@ -25,7 +27,7 @@ import {currentPayroll,payrollSummary} from '@/lib/payroll/validation';
 /** PayrollWorkspace: 허용된 업무 데이터로 화면과 입력을 구성한다. 화면에 숨기는 것만으로 접근을 허용하거나 차단하지 않는다. 관련 변경은 #67, #35 (별도 급여 권한·실제 지급 금지) 및 호출부 테스트와 함께 확인한다. */
 export function PayrollWorkspace({rows,people,period,manage}:{rows:PayrollView[];people:{id:string;name:string}[];period:string;manage:boolean}){
  const [dialog,setDialog]=useState<PayrollView|'new'|null>(null),[request,setRequest]=useState(''),[error,setError]=useState(''),[search,setSearch]=useState(''),[history,setHistory]=useState(false),[pending,start]=useTransition();const router=useRouter();
- const summary=payrollSummary(rows),current=currentPayroll(rows),money=(n:number|null)=>n===null?'미확정':n.toLocaleString('ko-KR');const old=dialog&&dialog!=='new'?dialog:null;
+ const summary=payrollSummary(rows),current=currentPayroll(rows),money=formatMoney;const old=dialog&&dialog!=='new'?dialog:null;
  const open=(r:PayrollView|'new')=>{setDialog(r);setRequest(crypto.randomUUID());setError('');};
  const submit=(f:FormData)=>start(async()=>{const r=await savePayroll(f);if(r.error)setError(r.error);else{setDialog(null);router.refresh();}});
  return <><PageHeader title="급여·상여 기록" description="확인한 원본의 기록·정정용입니다. 세금 계산이나 지급을 실행하지 않습니다." actions={manage&&<Button variant="primary" onClick={()=>open('new')}>기록 추가</Button>}/>
@@ -39,7 +41,7 @@ export function PayrollWorkspace({rows,people,period,manage}:{rows:PayrollView[]
  <label>구분<select name="kind" defaultValue={old?.kind||'PAYROLL'} disabled={!!old}>{Object.entries(payrollKinds).map(([v,l])=><option key={v} value={v}>{l}</option>)}</select></label>{old&&<input type="hidden" name="kind" value={old.kind}/>}
  <label>원본 식별번호<input name="source" required maxLength={100} defaultValue={old?.source_reference} readOnly={!!old} placeholder="예: 2026-12-A (개인정보 제외)"/></label>
  <label>검토 상태<select name="status" defaultValue="REVIEW"><option value="REVIEW">검토 대기</option><option value="VERIFIED">원본 확인 완료</option>{old&&<option value="VOID">무효 (기존 이력 보존)</option>}</select></label>
- <label>총액 (원, 미확정은 빈칸)<input name="gross" inputMode="numeric" defaultValue={old?.values.gross??''}/></label><label>실지급액 (원, 확인한 경우만)<input name="paid" inputMode="numeric" defaultValue={old?.values.paid??''}/></label><label>실제 지급일<input name="paidDate" type="date" defaultValue={old?.values.paidDate||''}/></label><label>연봉 변경 적용일<input name="effectiveDate" type="date" defaultValue={old?.values.effectiveDate||''}/></label>
+ <label>총액 (원, 미확정은 빈칸)<MoneyInput name="gross" defaultValue={old?.values.gross??''}/></label><label>실지급액 (원, 확인한 경우만)<MoneyInput name="paid" defaultValue={old?.values.paid??''}/></label><label>실제 지급일<input name="paidDate" type="date" defaultValue={old?.values.paidDate||''}/></label><label>연봉 변경 적용일<input name="effectiveDate" type="date" defaultValue={old?.values.effectiveDate||''}/></label>
  <label>상여·성과급이 포함된 월 급여<select name="included" defaultValue={old?.included_in||''}><option value="">별도 금액 / 해당 없음</option>{current.filter(r=>r.kind==='PAYROLL'&&r.status!=='VOID').map(r=><option key={r.id} value={r.id}>{people.find(p=>p.id===r.employee_id)?.name} · {r.source_reference}</option>)}</select></label>
  <label>근거 / 정정 사유<textarea name="reason" required maxLength={1000} defaultValue={old?.values.reason}/></label><label>확인한 원본 근거<input name="reference" maxLength={500} defaultValue={old?.values.reference} placeholder="문서명 / 행 등 (비밀 키 제외)"/></label>
  {error&&<Alert tone="error">{error}</Alert>}<Button variant="primary" loading={pending}>기록 저장</Button></form>}</Modal></>;

@@ -60,3 +60,19 @@
 기존 단위 PASS를 다시 실행하지 않는다. 최종 주석/문서 보완은 TS/JS 컴파일 결과 동등성 및 문서 경로/SQL 체크섬을 집중 확인한다. 제품 기능 검증 근거: [전체 CI 46750089434](https://github.com/Naeun-Ouh/dxt-hr/actions/runs/46750089434). 최신 문서·주석 HEAD는 PR #68에 기록한다.
 
 최종 주석/문서 후속 검증: 315개 소스는 안내 주석 추가 이외 원문 동일, TS/JS 계열 297개 컴파일 결과 동등, Python AST 동일, Migration 41개 원문 동일, 주석/SQL 체크섬 집중 검사 1건 PASS. 제품 코드 변경이 없어 기존 전체 CI를 재실행하지 않는다.
+
+## Issue #67 추가 정정 — 2026-12-02
+
+근거: [Product Owner 정정](https://github.com/Naeun-Ouh/dxt-hr/issues/67#issuecomment-7331171544). 충돌하는 이전 행별 경비 프로젝트 입력 설명보다 우선합니다.
+
+기존 14영역의 완료 판정은 #68 당시 승인 범위의 기준선이다. 이후 새 PO 결정의 미구현까지 완료로 해석하지 않는다.
+
+| 정정 요구사항 | 구현/검증 대상 | 상태 |
+|---|---|---|
+| Set 프로젝트 1회/공개 검색/본인 투입 구분 | Grid·save_expense_set·expense_project_options·expense_assignment_status | 후속 구현, 집중 테스트 |
+| 금액 공통 입력·조회/쉼표·null 보존 | ui/money-input.tsx·lib/money.ts 및 기존 금액 화면 | 후속 구현, 브라우저 회귀 |
+| 숫자 DB·숫자 Excel/원본 보존 | numeric 계약 금액, 경비/급여 숫자 셀, Set 별도 시트 | 후속 구현, 단위/DB 검증 |
+| 유류·충전 10원, 통행비 비적용 | 원본 계산값·서버/DB 검증 | 후속 구현, 부정 테스트 |
+| 이전 PO 댓글의 기타 후속 변경 | 직원/조직 UI·CEO 급여 전환·Career 양식/과거 이관 후보 제외 | 이번 Set/금액 변경 범위 밖; 별도 후속 미완료 |
+
+실제 데이터 적용/운영 UAT는 계속 대기. 이전 전체 CI 결과를 새 로직의 CI로 대신하지 않으며 후속 PR에 최종 검증 결과를 기록한다.

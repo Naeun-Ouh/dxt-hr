@@ -19,6 +19,8 @@ import Link from "next/link";
 import { ROLES } from "@/lib/permissions";
 import { useActionState, useEffect, useState, useTransition } from "react";
 import { saveEmployee, saveOrganization, savePrivate, revealPrivate, revealBirth } from "@/app/actions/employees";
+import {MoneyInput} from '@/components/ui/money-input';
+import {formatMoney} from '@/lib/money';
 import { PRIVATE_FIELDS, PRIVATE_LABELS, EMPLOYEE_ROLE_LABELS, type EmployeeProfile, type Organization, type FormState, type PrivateValues } from "@/lib/employees/types";
 /** Feedback: 허용된 업무 데이터로 화면과 입력을 구성한다. 화면에 숨기는 것만으로 접근을 허용하거나 차단하지 않는다. 관련 변경은 #35, #67 및 docs/PERMISSIONS.md 및 호출부 테스트와 함께 확인한다. */
 function Feedback({ state }: { state: FormState }) {
@@ -29,7 +31,7 @@ function Field({ label, name, value, type = "text", required = false, state, max
   label: string; name: string; value?: string | null; type?: string; required?: boolean; state: FormState; maxLength?: number; hint?: string;
 }) {
   return <FormField name={name} label={label} required={required} hint={hint} error={state.fields?.[name]}>
-    <input aria-label={label} name={name} defaultValue={value || ""} type={type} required={required} maxLength={maxLength} autoComplete={type === "password" ? "new-password" : "off"} aria-invalid={Boolean(state.fields?.[name])} aria-describedby={[hint ? `${name}-hint` : "", state.fields?.[name] ? `${name}-error` : ""].filter(Boolean).join(" ") || undefined} />
+    <>{name==='salary'?<MoneyInput aria-label={label} name={name} defaultValue={value??''} maxLength={16} aria-invalid={Boolean(state.fields?.[name])}/>:<input aria-label={label} name={name} defaultValue={value || ""} type={type} required={required} maxLength={maxLength} autoComplete={type === "password" ? "new-password" : "off"} aria-invalid={Boolean(state.fields?.[name])} aria-describedby={[hint ? `${name}-hint` : "", state.fields?.[name] ? `${name}-error` : ""].filter(Boolean).join(" ") || undefined} />}</>
   </FormField>;
 }
 /** PrivateInputs: 허용된 업무 데이터로 화면과 입력을 구성한다. 화면에 숨기는 것만으로 접근을 허용하거나 차단하지 않는다. 관련 변경은 #35, #67 및 docs/PERMISSIONS.md 및 호출부 테스트와 함께 확인한다. */
@@ -111,7 +113,7 @@ export function PrivatePanel({ id, version, hasBirth }: { id: string; version: n
         <dl className="private-list">
           {PRIVATE_FIELDS.slice(0, 1).map(field => <div key={field}><dt>{PRIVATE_LABELS[field]}</dt><dd>{revealed ? revealed.values[field] || "미등록" : version ? "••••••-•••••••" : "미등록"}</dd></div>)}
           <div><dt>생년월일</dt><dd>{revealed ? revealed.birth || "미등록" : hasBirth ? "••••.••.••" : "미등록"}</dd></div>
-          {PRIVATE_FIELDS.slice(1).map(field => <div key={field}><dt>{PRIVATE_LABELS[field]}</dt><dd>{revealed ? revealed.values[field] || "미등록" : version ? "••••••••" : "미등록"}</dd></div>)}
+          {PRIVATE_FIELDS.slice(1).map(field => <div key={field}><dt>{PRIVATE_LABELS[field]}</dt><dd>{revealed ? (field==='salary'?formatMoney(revealed.values[field],"미등록"):revealed.values[field] || "미등록") : version ? "••••••••" : "미등록"}</dd></div>)}
         </dl>
         {revealError && <p role="alert" className="form-error">{revealError}</p>}
         <Button  onClick={revealed ? () => setRevealed(null) : reveal} disabled={reading}>{reading ? "확인 중…" : revealed ? "다시 숨기기" : "민감정보 열람"}</Button>

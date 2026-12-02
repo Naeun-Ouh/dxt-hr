@@ -13,6 +13,7 @@
  * 대표자 전용 공식 프로젝트·계약·투입 정보: 공통 형식·설정·표현을 제공한다. 변경 시 호출 화면과 회귀 테스트의 호환성을 확인한다.
  * 관련 정책: #63, #35, #67 (공식 투입과 개인 Career 독립). 오류·예외는 호출자에게 전달하며 접근 범위를 넓혀 해결하지 않는다.
  */
+import {MONEY_EXCEL_FORMAT} from '../money';
 import ExcelJS from 'exceljs';
 import {validateCommercial,type ContractRow,type MonthRow} from './commercial';
 const contractHeaders=['계약 ID','버전','계약명','계약일','금액','통화','VAT','확인 상태','근거','계약 시작일','계약 종료일'];
@@ -22,8 +23,9 @@ export async function commercialWorkbook(contracts:ContractRow[],months:MonthRow
  const book=new ExcelJS.Workbook();book.creator='DXT';
  const cs=book.addWorksheet('계약'),ms=book.addWorksheet('월별 투입'),ref=book.addWorksheet('투입 선택');
  cs.addRow(contractHeaders);ms.addRow(monthHeaders);ref.addRow(['투입 ID','직원 · 역할 · 기간']);
- contracts.forEach(c=>cs.addRow([c.id,c.version,c.title,c.contract_date,c.amount,c.currency,c.vat,c.verification,c.reference,c.start_date,c.end_date]));
- months.forEach(m=>ms.addRow([m.id,m.version,m.assignment_id,m.month,m.mm,m.amount,m.currency,m.vat,m.reference]));
+ contracts.forEach(c=>cs.addRow([c.id,c.version,c.title,c.contract_date,c.amount===null?null:Number(c.amount),c.currency,c.vat,c.verification,c.reference,c.start_date,c.end_date]));
+ months.forEach(m=>ms.addRow([m.id,m.version,m.assignment_id,m.month,m.mm,m.amount===null?null:Number(m.amount),m.currency,m.vat,m.reference]));
+ cs.getColumn(5).numFmt=MONEY_EXCEL_FORMAT;ms.getColumn(6).numFmt=MONEY_EXCEL_FORMAT;
  assignments.forEach(a=>ref.addRow([a.id,a.label]));
  const guide=book.addWorksheet('안내');guide.addRows([['신규 행은 ID를 비워 두고 버전 0을 입력합니다. 기존 ID·버전·투입·귀속월을 바꾸지 마세요.'],['금액/M/M은 직접 입력합니다. 빈 값은 미확정이며 0과 구분합니다. 자동 계산하지 않습니다.'],['VAT: UNKNOWN / INCLUDED / EXCLUDED / EXEMPT'],['확인 상태: UNKNOWN / VERIFIED / HISTORICAL. VERIFIED는 금액·VAT·근거가 필요합니다.'],['계약일 YYYY-MM-DD, 귀속월 YYYY-MM-01. 계약일 미확정은 빈칸으로 둡니다.'],['템플릿의 투입 선택 시트에서 정확한 투입 ID를 복사하세요. 이름으로 추정 연결하지 않습니다.']]);
  for(const s of book.worksheets){s.views=[{state:'frozen',ySplit:1}];s.getRow(1).font={bold:true};s.columns.forEach(c=>c.width=24);}

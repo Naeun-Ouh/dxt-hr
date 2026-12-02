@@ -1,3 +1,4 @@
+import {formatMoney} from '@/lib/money';
 /**
  * [최종 사용자 리뷰 안내]
  * 파일 목적·업무: 직원별 월 경비·증빙·지급 잠금.
@@ -28,7 +29,7 @@ import { localDate, claimProblems, deadline, editable, itemProblems, today } fro
 import type { SearchParams } from '@/lib/employees/data';
 import { ClaimAction, ExpenseForm, ImportForm } from './forms';
 /** money: 허용된 업무 데이터로 화면과 입력을 구성한다. 화면에 숨기는 것만으로 접근을 허용하거나 차단하지 않는다. 관련 변경은 #26, #62, #67 (월별 증빙·지급 잠금·LEGACY 원본 보존) 및 호출부 테스트와 함께 확인한다. */
-const money=(v:number)=>`₩${v.toLocaleString('ko-KR')}`;
+const money=(v:number)=>`₩${formatMoney(v)}`;
 /** Policy: 허용된 업무 데이터로 화면과 입력을 구성한다. 화면에 숨기는 것만으로 접근을 허용하거나 차단하지 않는다. 관련 변경은 #26, #62, #67 (월별 증빙·지급 잠금·LEGACY 원본 보존) 및 호출부 테스트와 함께 확인한다. */
 function Policy(){return <aside className="surface expense-policy"><h2>경비 등록 안내</h2><dl><dt>야근식대</dt><dd>10,000원 초과 시 확인 필요</dd><dt>회식비</dt><dd>월 3만원/인, 참석자 필수</dd><dt>택시비</dt><dd>대표 승인 하에 가능 (회사 정책)</dd><dt>증빙</dt><dd>영수증/PDF 필수</dd><dt>마감</dt><dd>다음 달 첫째 주 주말</dd></dl></aside>;}
 /** LockPolicy: 허용된 업무 데이터로 화면과 입력을 구성한다. 화면에 숨기는 것만으로 접근을 허용하거나 차단하지 않는다. 관련 변경은 #26, #62, #67 (월별 증빙·지급 잠금·LEGACY 원본 보존) 및 호출부 테스트와 함께 확인한다. */

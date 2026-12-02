@@ -20,7 +20,7 @@ import {CONTRACT_COLUMNS,MONTH_COLUMNS,DOCUMENT_COLUMNS,type ContractRow,type Mo
 /** commercialRows: 인증된 요청의 저장 데이터를 조회해 화면에 필요한 범위로 반환한다. 조회 실패를 임의 데이터로 대체하지 않는다. 관련 변경은 #63, #35, #67 (공식 투입과 개인 Career 독립) 및 호출부 테스트와 함께 확인한다. */
 export async function commercialRows<T>(table:string,columns:string,filter?:[string,string]){
  await requireCapability('PROJECT_MANAGE');const client=await employeeClient(),rows:T[]=[];
- for(let offset=0;;offset+=500){let q=client.from(table).select(columns).order('id').range(offset,offset+499);if(filter)q=q.eq(...filter);const {data,error}=await q;if(error)throw new Error('프로젝트 계약 정보를 불러올 수 없습니다.');rows.push(...data as T[]);if(data.length<500)return rows;}
+ for(let offset=0;;offset+=500){let q=client.from(table).select(columns).order('id').range(offset,offset+499);if(filter)q=q.eq(...filter);const {data,error}=await q;if(error)throw new Error('프로젝트 계약 정보를 불러올 수 없습니다.');rows.push(...(data as unknown as Record<string,unknown>[]).map(r=>'amount'in r?{...r,amount:r.amount===null?null:String(r.amount)}:r) as T[]);if(data.length<500)return rows;}
 }
 /** projectCommercial: 인증된 요청의 저장 데이터를 조회해 화면에 필요한 범위로 반환한다. 조회 실패를 임의 데이터로 대체하지 않는다. 관련 변경은 #63, #35, #67 (공식 투입과 개인 Career 독립) 및 호출부 테스트와 함께 확인한다. */
 export async function projectCommercial(projectId:string){

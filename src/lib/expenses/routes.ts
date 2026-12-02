@@ -1,3 +1,4 @@
+import {vehicleAmount} from './project-set';
 /**
  * [최종 사용자 리뷰 안내]
  * 파일 목적·업무: 직원별 월 경비·증빙·지급 잠금.
@@ -34,5 +35,5 @@ export function applyRoute(row:ItemInput,preset:RoutePreset):ItemInput{
  const vehicle={project_or_trip_name:row.trip_context,trip_count:1,one_way_amount:0,...row.vehicle,origin:preset.origin,destination:preset.destination};
  const amount=row.expense_type==='FUEL'?preset.fuel_amount:preset.toll_amount;
  if(amount!==null)vehicle.one_way_amount=amount;
- return {...row,vehicle,amount:vehicle.one_way_amount*vehicle.trip_count,legacy_summary:false};
+ return {...row,vehicle,amount:vehicleAmount(row.expense_type,vehicle.one_way_amount,vehicle.trip_count),legacy_summary:false};
 }
