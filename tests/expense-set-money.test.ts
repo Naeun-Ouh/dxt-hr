@@ -22,6 +22,9 @@ test('Set setting is atomic, public catalog only, no row project rewriting, owne
  await db.query<Record<string,unknown>>('update project set catalog_visible=false where id=$1',[projectId]);await assert.rejects(save(true,projectId),{code:'23514'});
  const catalog=await asUser(db,'employee',tx=>tx.query<Record<string,unknown>>('select * from expense_project_options()'));assert(!catalog.rows.some((r)=>r.id===projectId));assert.deepEqual(Object.keys(catalog.rows[0]).sort(),['id','name','periods']);
  await save(true,secondProjectId);
+ const ownerStatus=await asUser(db,'employee',tx=>tx.query<Record<string,unknown>>('select * from expense_assignment_status($1)',[claimId]));
+ const managerStatus=await asUser(db,'expense',tx=>tx.query<Record<string,unknown>>('select * from expense_assignment_status($1)',[claimId]));
+ assert.deepEqual(managerStatus.rows,ownerStatus.rows);assert.equal(ownerStatus.rows[0].status,'ASSIGNED');
  const stored=(await db.query<Record<string,unknown>>('select project_id,project_related,version from expense_claim where id=$1',[claimId])).rows[0];assert.equal(stored.project_id,secondProjectId);assert.equal(stored.project_related,true);
  assert.equal((await db.query<Record<string,unknown>>('select project_id from expense_item where id=$1',[expenseValues.id])).rows[0].project_id,null);
  await assert.rejects(save(false,null),{code:'40001'});
