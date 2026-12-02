@@ -16,15 +16,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {projectDatabase} from './project-fixture';
+import {legacyExpenseDatabase} from './legacy-expense-fixture';
 import {asUser,personId} from './domain-fixture';
 import {idFor,cases} from './e2e/fixtures';
 import {can,CAPABILITIES,type Principal} from '../src/lib/permissions';
 test('CEO-only official data and exact catalog projection retain own career without team or HR inheritance',async()=>{
- const db=await projectDatabase();
+ const db=await legacyExpenseDatabase();
  try {
-  await db.exec(readFileSync('supabase/migrations/20261130023630_project_career_access.sql','utf8'));
-  for(const [name,entry] of Object.entries(cases)){if(entry.status==='INACTIVE'||!entry.roles.length)continue;await asUser(db,name,async tx=>{for(const capability of CAPABILITIES){const result=await tx.query<{allowed:boolean}>('select has_app_capability($1) allowed',[capability]);assert.equal(result.rows[0].allowed,can({id:idFor(name),name,roles:entry.roles,grants:entry.capabilities||[]},capability),name+capability);}});}
+  // 현재 앱 권한과 비교하므로 이전 정책만 적용한 DB가 아닌 최신 통합 정책을 사용한다.
+  for(const name of ['20261130023630_project_career_access.sql','20261130023712_independent_career_profiles.sql','20261130023814_project_commercial_workspace.sql','20261130031901_project_document_verified_finalize.sql','202612010001_master_review_crud.sql','20261201131129_payroll_records.sql','20261202031854_expense_set_project_money.sql','20261202100419_owner_policy_completion.sql'])await db.exec(readFileSync('supabase/migrations/'+name,'utf8'));
+  for(const [name,entry] of Object.entries(cases)){if(entry.status==='INACTIVE'||!entry.roles.length)continue;await asUser(db,name,async tx=>{for(const capability of CAPABILITIES){const result=await tx.query<{allowed:boolean}>(capability.startsWith('PAYROLL_')?'select has_payroll_capability($1) allowed':'select has_app_capability($1) allowed',[capability]);assert.equal(result.rows[0].allowed,can({id:idFor(name),name,roles:entry.roles,grants:entry.capabilities||[]},capability),name+capability);}});}
   for(const name of ['employee','leader','admin','designated','expense','it'])await asUser(db,name,async tx=>{
    assert.equal((await tx.query('select * from project')).rows.length,0,name);
    assert.equal((await tx.query('select * from project_assignment')).rows.length,0,name);

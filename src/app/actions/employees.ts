@@ -116,3 +116,12 @@ export async function revealBirth(id: string): Promise<{ value?: string; error?:
     return { value: value || "미등록" };
   } catch { return { error: "생년월일을 열람하지 못했습니다." }; }
 }
+
+/** 목록의 직책·부서만 변경하며 계정 역할과 민감정보는 전송/수정하지 않는다. */
+export async function savePlacement(id:string,_previous:FormState,form:FormData):Promise<FormState>{
+ await requireCapability('EMPLOYEE_MANAGE');if(!isUuid(id))return {error:'직원을 확인하세요.'};
+ try{const title=String(form.get('title')||''),department=String(form.get('department_id')||'');if(!title||title.length>100||department&&!isUuid(department))return {error:'직책과 소속을 확인하세요.'};
+ const {error}=await(await employeeClient()).rpc('update_employee_placement',{p_id:id,p_version:versionFrom(form),p_title:title,p_department:department||null});if(error)return errorState(error);
+ revalidatePath('/admin/employees');revalidatePath('/people');revalidatePath('/organization');return {fields:{saved:'true'}};
+ }catch(e){return errorState(e);}
+}

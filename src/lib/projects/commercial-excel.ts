@@ -27,7 +27,7 @@ export async function commercialWorkbook(contracts:ContractRow[],months:MonthRow
  months.forEach(m=>ms.addRow([m.id,m.version,m.assignment_id,m.month,m.mm,m.amount===null?null:Number(m.amount),m.currency,m.vat,m.reference]));
  cs.getColumn(5).numFmt=MONEY_EXCEL_FORMAT;ms.getColumn(6).numFmt=MONEY_EXCEL_FORMAT;
  assignments.forEach(a=>ref.addRow([a.id,a.label]));
- const guide=book.addWorksheet('안내');guide.addRows([['신규 행은 ID를 비워 두고 버전 0을 입력합니다. 기존 ID·버전·투입·귀속월을 바꾸지 마세요.'],['금액/M/M은 직접 입력합니다. 빈 값은 미확정이며 0과 구분합니다. 자동 계산하지 않습니다.'],['VAT: UNKNOWN / INCLUDED / EXCLUDED / EXEMPT'],['확인 상태: UNKNOWN / VERIFIED / HISTORICAL. VERIFIED는 금액·VAT·근거가 필요합니다.'],['계약일 YYYY-MM-DD, 귀속월 YYYY-MM-01. 계약일 미확정은 빈칸으로 둡니다.'],['템플릿의 투입 선택 시트에서 정확한 투입 ID를 복사하세요. 이름으로 추정 연결하지 않습니다.']]);
+ const guide=book.addWorksheet('안내');guide.addRows([['신규 행은 ID를 비워 두고 버전 0을 입력합니다. 기존 ID·버전·투입·귀속월을 바꾸지 마세요.'],['금액/M/M은 직접 입력합니다. 빈 값은 미확정이며 0과 구분합니다. 자동 계산하지 않습니다.'],['신규 계약금액은 KRW 원 단위 정수이며 금액 입력 시 VAT를 확인합니다. 기존 소수·미확정 값은 보존합니다.'],['VAT: UNKNOWN / INCLUDED / EXCLUDED / EXEMPT'],['확인 상태: UNKNOWN / VERIFIED / HISTORICAL. VERIFIED는 금액·VAT·근거가 필요합니다.'],['계약일 YYYY-MM-DD, 귀속월 YYYY-MM-01. 계약일 미확정은 빈칸으로 둡니다.'],['템플릿의 투입 선택 시트에서 정확한 투입 ID를 복사하세요. 이름으로 추정 연결하지 않습니다.']]);
  for(const s of book.worksheets){s.views=[{state:'frozen',ySplit:1}];s.getRow(1).font={bold:true};s.columns.forEach(c=>c.width=24);}
  return Buffer.from(await book.xlsx.writeBuffer());
 }

@@ -62,7 +62,7 @@ export function EmployeeForm({ employee, departments, privateAccess, hasBirth }:
       <SectionCard className="form-section"><div className="section-intro"><h2>02. 부서 및 근무 정보</h2><p>사내 조직 배치, 직책 및 근무 정보를 입력합니다.</p></div>
         <div className="field-grid">
           <label className="field"><span>부서</span><select aria-label="부서" name="department_id" defaultValue={employee?.department_id || ""}><option value="">미배정</option>{departments.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}</select>{state.fields?.department_id && <small className="field-error">{state.fields.department_id}</small>}</label>
-          <Field label="직책" name="title" value={employee?.title} required state={state} />
+          <label className="field">직책<select aria-label="직책" name="title" required defaultValue={employee?.title||"매니저"}>{[...new Set(["매니저","팀장","본부장",...(employee?.title?[employee.title]:[])])].map(title=><option key={title} value={title}>{title}</option>)}</select><small>직책 변경은 로그인 권한을 부여하지 않습니다.</small></label>
           <fieldset className="employee-role-field" aria-describedby="roles-hint roles-error" aria-invalid={Boolean(state.fields?.roles)}>
             <legend>역할 (복수 선택) <span className="required">*</span></legend>
             <div className="role-options">{ROLES.map(role => <label className="role-option" key={role}>

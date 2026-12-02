@@ -56,7 +56,7 @@ console.log(JSON.stringify({commentFilesChanged:changed,typescriptSemanticEquali
 const symbols=[];
 for(const file of files.filter(f=>/\.(ts|tsx)$/.test(f)&&!f.startsWith('tests/')&&f!=='next-env.d.ts')){
  const source=fs.readFileSync(file,'utf8'),tree=ts.createSourceFile(file,source,ts.ScriptTarget.Latest,true,file.endsWith('.tsx')?ts.ScriptKind.TSX:ts.ScriptKind.TS);
- const entries=tree.statements.filter(n=>ts.isFunctionDeclaration(n)&&n.name).slice(0,4).map(n=>{const line=tree.getLineAndCharacterOfPosition(n.getStart(tree)).line+1;return `[${n.name.text}:${line}](https://github.com/Naeun-Ouh/dxt-hr/blob/codex/issue67-expense-set-money/${encodeURI(file).replaceAll('[','%5B').replaceAll(']','%5D')}#L${line})`;});
+ const entries=tree.statements.filter(n=>ts.isFunctionDeclaration(n)&&n.name).slice(0,4).map(n=>{const line=tree.getLineAndCharacterOfPosition(n.getStart(tree)).line+1;return `[${n.name.text}:${line}](https://github.com/Naeun-Ouh/dxt-hr/blob/codex/issue67-owner-completion/${encodeURI(file).replaceAll('[','%5B').replaceAll(']','%5D')}#L${line})`;});
  if(entries.length)symbols.push(`- ${file}: ${entries.join(' · ')}`);
 }
 fs.appendFileSync('docs/SOURCE_CODE_MAP.md','\n## 실제 대표 함수 / 행 번호\n\n'+symbols.join('\n')+'\n');
