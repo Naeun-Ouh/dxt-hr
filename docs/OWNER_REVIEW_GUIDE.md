@@ -56,7 +56,7 @@
 - [ ] 직원 A 세션에서 B의 URL·UUID·파일 경로를 넣으면 제한됩니다.
 - [ ] TEAM_LEADER는 팀원 계약·급여·HR Private·개인 Career의 포괄 권한을 얻지 않습니다.
 - [ ] ADMIN/CEO도 다른 직원을 대신해 직원 서명하지 못합니다.
-- [ ] 급여 READ/MANAGE와 Career READ/EXPORT/MANAGE는 별도 명시 지정입니다. 이번 Migration은 실제 계정에 부여하지 않습니다.
+- [ ] 급여 READ/MANAGE는 활성 CEO만 허용하며 비CEO의 기존 명시 grant도 무효입니다. Career READ/EXPORT/MANAGE는 별도 명시 지정이며, 이번 작업에서 실제 계정 권한을 변경하지 않습니다.
 - [ ] 다운로드는 서버 재검증, 비공개 Storage, `private, no-store`를 유지합니다.
 
 ## 4. 데이터 읽기
