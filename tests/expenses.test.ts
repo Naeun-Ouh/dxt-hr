@@ -137,7 +137,7 @@ test('actual legacy layout: only upper input rows are authoritative and broken t
   ['실제 고객 출장','서울','부산',1234,3].forEach((value,index)=>travel.getRow(8).getCell(start+index).value=value);
   travel.getRow(8).getCell(start+5).value={formula:type==='FUEL'?'D8*D8':'K8*L8',result:999999};
   const preview=await parseWorkbook(Buffer.from(await book.xlsx.writeBuffer()),'legacy.xlsx',currentMonth,currentMonth+'-01',[]);
-  assert.equal(preview.items.length,1);assert.equal(preview.items[0].expense_type,type);assert.equal(preview.items[0].amount,3702);
+  assert.equal(preview.items.length,1);assert.equal(preview.items[0].expense_type,type);assert.equal(preview.items[0].amount,type==='FUEL'?3700:3702);assert.equal(preview.items[0].vehicle!.one_way_amount*preview.items[0].vehicle!.trip_count,3702);
   assert(preview.items[0].import_origin?.startsWith('주유비,통행비!8'));
   assert(!preview.items.some(i=>i.merchant.includes('Samsung')||i.amount===100720||i.amount===48000));
   assert.equal(preview.problems.filter(p=>p.severity==='ERROR').length,0);

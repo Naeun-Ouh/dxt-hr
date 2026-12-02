@@ -83,6 +83,8 @@ async function detailWithClient(client:ExpenseClient,selfId:string|null,id:strin
  const [items,attachments]=await Promise.all([rowsWithClient<Item>(client,'expense_item',ITEM_COLUMNS,{claim_id:id}),rowsWithClient<Attachment>(client,'expense_attachment',ATTACHMENT_COLUMNS,{claim_id:id})]);
  const [attendees,vehicles]=await Promise.all([relatedRows<Attendee>('expense_attendee','item_id,employee_id,allocated_amount','item_id',items.map(i=>i.id),client),relatedRows<Vehicle>('vehicle_travel_detail',VEHICLE_COLUMNS,'item_id',items.map(i=>i.id),client)]);
  for(const item of items){item.attendees=attendees.filter(a=>a.item_id===item.id);item.vehicle=vehicles.find(v=>v.item_id===item.id);}
+ const {data:statuses,error:statusError}=await client.rpc('expense_assignment_status',{p_claim:id});if(statusError)throw new Error('투입 확인을 불러올 수 없습니다.');
+ for(const item of items)item.assignment_status=statuses?.find((r:{item_id:string})=>r.item_id===item.id)?.status||'UNKNOWN';
  return {claim,items,attachments};
 }
 // A new server-local closure per action; never cached or accepted from the caller.
@@ -115,9 +117,9 @@ export async function expenseOptions() {
   client.from('expense_account_category').select('name,position').order('position'),
  ]);
  if(accountResult.error)throw new Error('Expense categories unavailable');
- const {data:projects,error:projectError}=await client.rpc('own_project_catalog');
+ const {data:projects,error:projectError}=await client.rpc('expense_project_options');
  if(projectError)throw new Error('Expense projects unavailable');
- return {employees,projects:projects as {id:string;name:string}[],accounts:accountResult.data.map(a=>a.name as string),selfId};
+ return {employees,projects:projects as import('./project-set').ExpenseProject[],accounts:accountResult.data.map(a=>a.name as string),selfId};
 }
 
 /** ownPaymentCards: 인증된 요청의 저장 데이터를 조회해 화면에 필요한 범위로 반환한다. 조회 실패를 임의 데이터로 대체하지 않는다. 관련 변경은 #26, #62, #67 (월별 증빙·지급 잠금·LEGACY 원본 보존) 및 호출부 테스트와 함께 확인한다. */

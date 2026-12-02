@@ -288,3 +288,10 @@
 - 변경 대상: `public.hr_certificate`, `public.request_retirement_certificate`, `public.review_hr_certificate`
 - 원본 SHA-256: `604bc317d45495e5b3d3f0a6a8403a5c250d3e0640ce07622cf7832c2b2aacb8`
 - 적용 순서: 파일명 오름차순. 기존 파일은 재작성하지 않으며 실제 적용은 승인 후 수행. 관련 권한/정책은 [DATA_MODEL](DATA_MODEL.md), [PERMISSIONS](PERMISSIONS.md) 참조.
+
+### supabase/migrations/20261202031854_expense_set_project_money.sql
+
+- 목적: 원본 보존과 데이터 이관 후보 검토. 파일명: 20261202031854_expense_set_project_money.sql
+- 변경 대상: `public.expense_claim`, `public.expense_item`, `public.expense_project_options`, `public.save_expense_items`, `public.save_expense_set`, `public.expense_assignment_status`, `public.project_contract`, `public.assignment_month`, `public.save_project_commercial`
+- 원본 SHA-256: `3727fc33aea0039dedfe7486e6b03c7c8ec27c88b9ea61eacb8a85accb199d60`
+- 적용 순서: 파일명 오름차순. 기존 파일은 재작성하지 않으며 실제 적용은 승인 후 수행. 관련 권한/정책은 [DATA_MODEL](DATA_MODEL.md), [PERMISSIONS](PERMISSIONS.md) 참조.

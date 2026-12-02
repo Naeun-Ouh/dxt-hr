@@ -25,3 +25,9 @@
 .tabs button { min-height:32px; padding:6px 14px; border:0; border-bottom:2px solid transparent; background:transparent; color:var(--text-secondary); font:inherit; cursor:pointer; }
 .tabs button[aria-selected=true] { color:var(--primary); border-bottom-color:var(--primary); font-weight:600; }
 .tabs button:focus-visible { outline:2px solid var(--primary); outline-offset:-2px; }
+
+/* 제출 Set은 기존 합계 도구막대에서 한 번 선택한다. 안내/행별 판정은 필요할 때 펼쳐 Grid 공간을 보존한다. */
+.setToolbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0}
+.setToolbar.setToolbar .setCheck{display:flex;flex-direction:row;align-items:center;gap:6px;white-space:nowrap}
+.setHelp{position:relative;font-size:12px}.setHelp summary{cursor:pointer;white-space:nowrap}
+.setHelp>div{position:absolute;right:0;top:100%;width:360px;max-height:320px;overflow:auto;padding:12px;background:var(--surface,#fff);border:1px solid var(--border);border-radius:6px;box-shadow:0 4px 14px #0002;z-index:5}

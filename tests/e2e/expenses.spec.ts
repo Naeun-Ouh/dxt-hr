@@ -76,8 +76,8 @@ test('actual legacy SAMPLE section stays out of preview and registered expenses'
  await upload();await page.getByLabel('전체 경비 증빙 (PDF / PNG / JPG)').setInputFiles(pdf);await page.getByLabel('차량 사용일 (기존 양식에 날짜가 없는 경우)').fill(month+'-01');
  await page.getByRole('button',{name:'파일 검증'}).click();await expect(page.getByText('등록할 경비가 없습니다.')).toBeVisible();await expect(page.getByRole('button',{name:'검증 결과 확인 후 등록'})).toBeDisabled();await expect(page.getByText('Samsung BioLogics')).toHaveCount(0);
  const row=book.getWorksheet('주유비,통행비')!.getRow(8);['실제 출장만 등록','서울','부산',1234,3].forEach((value,i)=>row.getCell(i+1).value=value);row.getCell(6).value={formula:'D8*D8',result:999999};
- await upload();await page.getByRole('button',{name:'파일 검증'}).click();await expect(page.getByRole('cell',{name:'실제 출장만 등록',exact:true})).toBeVisible();await expect(page.getByRole('cell',{name:'₩3,702',exact:true})).toBeVisible();await expect(page.getByText('Samsung BioLogics')).toHaveCount(0);
- await page.getByRole('button',{name:'검증 결과 확인 후 등록'}).click();await expect(page.getByRole('status')).toHaveText('저장했습니다.');await expect(page.getByText('주유비 · 실제 출장만 등록')).toBeVisible();await expect(page.getByText(/₩1,234 × 3회 = ₩3,702/)).toBeVisible();await expect(page.getByText('Samsung BioLogics')).toHaveCount(0);
+ await upload();await page.getByRole('button',{name:'파일 검증'}).click();await expect(page.getByRole('cell',{name:'실제 출장만 등록',exact:true})).toBeVisible();await expect(page.getByRole('cell',{name:'₩3,700',exact:true})).toBeVisible();await expect(page.getByText('Samsung BioLogics')).toHaveCount(0);
+ await page.getByRole('button',{name:'검증 결과 확인 후 등록'}).click();await expect(page.getByRole('status')).toHaveText('저장했습니다.');await expect(page.getByText('주유비 · 실제 출장만 등록')).toBeVisible();await expect(page.getByText(/₩1,234 × 3회 = ₩3,702.*청구액 ₩3,700/)).toBeVisible();await expect(page.getByText('Samsung BioLogics')).toHaveCount(0);
 });
 test('monthly submission, admin filters/export, action replay and payment lock complete the flow',async({page,context})=>{
  await loginAs(context,'employee');await page.goto(`/expenses/${claim}`);await page.getByRole('button',{name:'월 경비 제출'}).click();await expect(page.getByRole('status')).toHaveText('저장했습니다.');
@@ -95,7 +95,7 @@ test('admin monthly batch export preserves exact vehicle and dining values and e
  const records=(book:ExcelJS.Workbook)=>{const sheet=book.getWorksheet('경비 내역')!,headers=new Map<string,number>();sheet.getRow(1).eachCell((cell,column)=>headers.set(String(cell.value),column));const rows:Record<string,ExcelJS.CellValue>[]=[];sheet.eachRow((row,index)=>{if(index>1)rows.push(Object.fromEntries([...headers].map(([name,column])=>[name,row.getCell(column).value])));});return rows;};
  const workbook=await download('month='+month),rows=records(workbook);
  const vehicle=rows.find(row=>row['출장명']==='삼성바이오로직스 출장');expect(vehicle).toBeDefined();expect(vehicle).toMatchObject({'직원':'김테스트','출발지':'구로역','도착지':'송도','편도금액':5036,'횟수':20,'금액':100720,'참석자/한도사용액':''});
- const dining=rows.find(row=>row['업체명']==='동료 비공개 식당');expect(dining).toBeDefined();expect(dining).toMatchObject({'직원':'이동료','금액':40000,'참석자/한도사용액':'이동료: 30000','출발지':'','도착지':''});
+ const dining=rows.find(row=>row['업체명']==='동료 비공개 식당');expect(dining).toBeDefined();expect(dining).toMatchObject({'직원':'이동료','금액':40000,'참석자/한도사용액':'이동료: 30,000','출발지':'','도착지':''});
  expect(rows.every(row=>row['사용월']===month)).toBe(true);
  const travel=workbook.getWorksheet('주유비,통행비')!;let travelRow:ExcelJS.Row|undefined;travel.eachRow(row=>{if(row.getCell(3).value==='삼성바이오로직스 출장')travelRow=row;});expect(travelRow).toBeDefined();expect([4,5,6,7].map(column=>travelRow!.getCell(column).value)).toEqual(['구로역','송도',5036,20]);
  const general=workbook.getWorksheet('지출결의서')!;expect(general.lastRow!.getCell(5).value).toBe(rows.reduce((total,row)=>total+Number(row['금액']),0));

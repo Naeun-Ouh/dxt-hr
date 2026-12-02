@@ -425,3 +425,15 @@ uniqueness constraint. See `PHASE_4B_SOURCES_BIRTHDAY.md`.
 `payroll_record`는 Employee FK, 귀속월, 구분, 원본 식별번호, 검토상태와 암호화된 총액/실지급액/실지급일/적용일/근거를 보관한다. `supersedes`의 unique FK는 하나의 이전 버전에 정정이 두 번 갈라지는 것을 차단한다. 최초 월 급여는 직원·월 고유이며, 상여·성과급의 `included_in`은 동일 직원/월의 급여를 가리킨다. 포함 상여 및 연봉 변경은 월 총액에 중복 합산하지 않는다. 포함 상여의 실제 지급액은 연결된 월 급여 원본에만 기록하여 중복 집계를 차단한다. 실제 송금·세금 계산·근로조건 변경을 실행하지 않는다.
 
 기존 `hr_certificate`에 `certificate_type`을 추가한다. 기존 행은 EMPLOYMENT이며 RETIREMENT 요청과 승인 시 기존 `operation_case.resignation_date` 및 INACTIVE를 확인한다. 승인 snapshot에 퇴사일을 고정하고 기존 private PDF/직인/불변 상태/감사 이력을 재사용한다.
+
+## Issue #67 추가 정정 — 2026-12-02
+
+근거: [Product Owner 정정](https://github.com/Naeun-Ouh/dxt-hr/issues/67#issuecomment-7331171544). 충돌하는 이전 행별 경비 프로젝트 입력 설명보다 우선합니다.
+
+expense_claim에 project_related boolean과 project_id nullable FK를 추가한다. 관련 여부와 FK 존재가 일치해야 하며, 선택 해제는 Set 연결만 제거한다. expense_item.project_id는 기존 이력용으로 보존하고 신규 행별 지정은 차단한다. expense_item.raw_amount는 신규/변경 유류 계산 원본을 보존하며 vehicle_travel_detail.calculated_total도 유지한다.
+
+save_expense_set은 기존 save_expense_grid를 같은 트랜잭션에서 호출하고 소유권·공개 여부·버전·수정 마감·감사 기록을 유지한다. expense_project_options는 공개 ID/명칭과 본인의 투입기간만 반환한다. expense_assignment_status는 본인 또는 EXPENSE_MANAGE가 허용된 claim의 판정만 받는다.
+
+project_contract.amount와 assignment_month.amount는 기존 canonical 숫자 문자열을 PostgreSQL numeric으로 변환한다. null·기존 소수 값·과거 revision snapshot은 보존하며 숫자 범위/소수 자릿수 제약을 유지한다. 표시 문자열은 DB에 저장하지 않는다. 경비는 기존 정수, 급여는 암호화된 JSON 안의 숫자를 유지한다. 정확한 소수 계산을 위해 애플리케이션의 계약 도메인에서는 canonical 문자열로 전달한다(API JSON 숫자 문자열에 쉼표 없음).
+
+Migration: 20261201131138_retirement_certificates.sql 이후 20261202031854_expense_set_project_money.sql. 로컬 합성 검증만 수행하며 hosted 적용 없음.

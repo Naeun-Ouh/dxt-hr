@@ -199,3 +199,7 @@ DXT v2 compact toolbar/table/modal 사용. 관리자 근거 등록→검토→�
 ### Issue #67 — 급여·퇴직증명서
 
 급여는 기존 PageHeader/SummaryStrip/WorkToolbar/DataTable/Modal을 재사용한다. 월별 확인 총액과 실지급 미확인을 구분하고 정정 전 이력을 선택해 본다. 퇴직증명서는 기존 관리자 발급 목록/모달에 통합하며 별도 업무 화면이나 비활성 로그인 경로를 만들지 않는다. Figma 기존 HR 화면과 #29의 DXT v2 compact 밀도를 유지한다.
+
+## Issue #67 정정 — 제출 Set 및 공통 금액
+
+월 경비 상단에서 프로젝트 관련 여부와 검색·선택을 한 번 제공한다. 행별 공식 프로젝트 선택은 제거하며 기존 원본 참조는 보존한다. 금액은 `MoneyInput`/`formatMoney`로 천 단위 쉼표와 오른쪽 정렬을 적용하고 M/M·횟수·날짜는 제외한다. 입력 오류는 정상값을 0으로 바꾸지 않으며 서버/DB 검증을 유지한다.

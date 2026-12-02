@@ -1,3 +1,5 @@
+import {MONEY_EXCEL_FORMAT} from '../money';
+import {vehicleAmount} from './project-set';
 /**
  * [최종 사용자 리뷰 안내]
  * 파일 목적·업무: 직원별 월 경비·증빙·지급 잠금.
@@ -121,7 +123,7 @@ export async function parseWorkbook(bytes:Buffer,filename:string,month:string,ve
       if(!get('유형')&&!get('프로젝트명/출장명'))continue;
       const i=base(month),type=purpose(String(get('유형')));if(!['FUEL','TOLL'].includes(type))throw new Error('차량 상세 유형은 주유비 또는 통행비여야 합니다.');
       i.expense_type=type;i.usage_date=dateValue(get('사용일')||vehicleDate,month);i.merchant=String(get('업체명')||get('프로젝트명/출장명'));i.description=PURPOSES[type];i.account_category=ACCOUNTS[type];i.trip_context=String(get('프로젝트명/출장명'));
-      i.vehicle={project_or_trip_name:i.trip_context,origin:String(get('출발지')),destination:String(get('도착지')),one_way_amount:numberValue(get('편도금액')),trip_count:numberValue(get('횟수'))};i.amount=i.vehicle.one_way_amount*i.vehicle.trip_count;i.import_origin=`주유비,통행비!${n}`;i.payment_method=get('결제수단')==='현금'?'CASH':'PERSONAL_CARD';i.evidence_type=i.payment_method==='CASH'?'현금영수증':'개인카드';mapCard(i,get('결제카드'));result.items.push(i);
+      i.vehicle={project_or_trip_name:i.trip_context,origin:String(get('출발지')),destination:String(get('도착지')),one_way_amount:numberValue(get('편도금액')),trip_count:numberValue(get('횟수'))};i.amount=vehicleAmount(i.expense_type,i.vehicle.one_way_amount,i.vehicle.trip_count);i.import_origin=`주유비,통행비!${n}`;i.payment_method=get('결제수단')==='현금'?'CASH':'PERSONAL_CARD';i.evidence_type=i.payment_method==='CASH'?'현금영수증':'개인카드';mapCard(i,get('결제카드'));result.items.push(i);
      }catch(e){error((e as Error).message,`주유비,통행비!${n}`);}
     }
    } else {
@@ -135,7 +137,7 @@ export async function parseWorkbook(bytes:Buffer,filename:string,month:string,ve
       try {
        const i=base(month);i.expense_type=type;i.usage_date=vehicleDate;i.merchant=context;i.description=PURPOSES[type];i.account_category=ACCOUNTS[type];i.trip_context=context;
        i.vehicle={project_or_trip_name:context,origin:String(scalar(r.getCell(col-2))),destination:String(scalar(r.getCell(col-1))),one_way_amount:numberValue(scalar(r.getCell(col))),trip_count:numberValue(scalar(r.getCell(col+1)))};
-       i.amount=i.vehicle.one_way_amount*i.vehicle.trip_count;i.import_origin=`주유비,통행비!${n} (${PURPOSES[type]})`;result.items.push(i);
+       i.amount=vehicleAmount(i.expense_type,i.vehicle.one_way_amount,i.vehicle.trip_count);i.import_origin=`주유비,통행비!${n} (${PURPOSES[type]})`;result.items.push(i);
       }catch(e){error((e as Error).message,`주유비,통행비!${n}`);}
      }
     }
@@ -185,20 +187,23 @@ export async function templateWorkbook(month:string,employee='',cards:PaymentCar
  cards.filter(c=>c.active).forEach(c=>choices.addRow([cardLabel(c),c.issuer,c.nickname,c.last4]));
  choices.addRow(['안내: 결제카드에는 표시명을 그대로 입력합니다. 중복된 표시명은 카드 관리에서 별칭을 바꿔 주세요.']);
  const travel=book.addWorksheet('주유비,통행비');travel.addRow(['유형','사용일','프로젝트명/출장명','출발지','도착지','편도금액','횟수','업체명','결제수단','결제카드']);
+ sheet.getColumn(5).numFmt=MONEY_EXCEL_FORMAT;travel.getColumn(6).numFmt=MONEY_EXCEL_FORMAT;
  for(const s of book.worksheets){s.columns.forEach(c=>c.width=24);s.views=[{state:'frozen',ySplit:s===sheet?3:1}];}
  return Buffer.from(await book.xlsx.writeBuffer());
 }
 /** exportWorkbook: 공통 형식·설정·표현을 제공한다. 변경 시 호출 화면과 회귀 테스트의 호환성을 확인한다. 관련 변경은 #26, #62, #67 (월별 증빙·지급 잠금·LEGACY 원본 보존) 및 호출부 테스트와 함께 확인한다. */
-export async function exportWorkbook(rows:Record<string,string|number>[]) {
+export async function exportWorkbook(rows:Record<string,string|number>[],sets:Record<string,string|number>[]=[]) {
  const book=new ExcelJS.Workbook(),sheet=book.addWorksheet('경비 내역');
  if(rows.length){sheet.columns=Object.keys(rows[0]).map(key=>({header:key,key,width:22}));rows.forEach(r=>sheet.addRow(r));sheet.autoFilter={from:{row:1,column:1},to:{row:1,column:sheet.columnCount}};}
  else sheet.addRow(['제출된 경비가 없습니다.']);
  // Keep the normalized audit/export sheet and add the two familiar DXT accounting sheets.
+ const setSheet=book.addWorksheet('제출 Set');setSheet.columns=Object.keys(sets[0]||{'안내':''}).map(key=>({header:key,key,width:24}));sets.forEach(row=>setSheet.addRow(row));
  const general=book.addWorksheet('지출결의서');general.addRow(['사용월',rows[0]?.['사용월']||'','직원',rows[0]?.['직원']||'']);
  general.addRow(['일자','업체명','품목','계정과목','합계','증빙종류','비고','유형','결제수단','참석자(이메일:한도사용액)','직원','증빙참조','결제카드']);
  const travel=book.addWorksheet('주유비,통행비');travel.addRow(['유형','사용일','프로젝트명/출장명','출발지','도착지','편도금액','횟수','업체명','직원','증빙참조','결제카드','결제수단']);
  for(const r of rows){general.addRow([r['사용일'],r['업체명'],r['품목'],r['계정과목'],r['금액'],r['증빙종류'],r['비고'],r['유형'],r['결제수단'],r['참석자/한도사용액'],r['직원'],r['증빙참조'],r['결제카드']||'']);if(r['편도금액'])travel.addRow([r['유형'],r['사용일'],r['출장명'],r['출발지'],r['도착지'],r['편도금액'],r['횟수'],r['업체명'],r['직원'],r['증빙참조'],r['결제카드']||'',r['결제수단']]);}
  general.addRow(['합계','','','',rows.reduce((s,r)=>s+Number(r['금액']||0),0)]);
  for(const s of [general,travel]){s.columns.forEach(c=>c.width=22);s.views=[{state:'frozen',ySplit:s===general?2:1}];}
+ general.getColumn(5).numFmt=MONEY_EXCEL_FORMAT;travel.getColumn(6).numFmt=MONEY_EXCEL_FORMAT;for(const key of ['금액','편도금액','절사 전 계산값']){const col=sheet.columns.find(c=>c.header===key);if(col)col.numFmt=MONEY_EXCEL_FORMAT;}
  sheet.views=[{state:'frozen',ySplit:1}];return Buffer.from(await book.xlsx.writeBuffer());
 }

@@ -28,7 +28,7 @@ test('legacy expenses remain own read-only records with exact review export and 
  const incomplete=items.find(i=>i.legacy_source?.date_precision==='MONTH');expect(incomplete).toBeTruthy();await expect(page.locator('tbody')).toContainText('월 단위');
  const review=await context.request.get(`/api/expenses/export?claim=${claim.id}&source=LEGACY_IMPORT`);expect(review.ok()).toBeTruthy();expect(review.headers()['cache-control']).toBe('private, no-store');const workbook=new ExcelJS.Workbook();await workbook.xlsx.load(new Uint8Array(await review.body()).buffer);expect(workbook.worksheets.map(s=>s.name)).toEqual(['이관 검토용 (지급 아님)','차량 산출 근거']);const sheet=workbook.worksheets[0];expect(sheet.rowCount).toBe(items.length+1);const keys=sheet.getRow(1).values as string[],rawColumn=keys.indexOf('원본 금액(정확값)');expect(sheet.getRows(2,items.length)!.map(r=>r.getCell(rawColumn).value).sort()).toEqual(items.map(i=>i.legacy_source!.original_amount).sort());
  await expect(page.getByText('0원 근거 · 지급 집계 제외',{exact:true})).toBeVisible();
- await expect(page.locator('tbody')).toContainText('1234.500000000000000001');
+ await expect(page.locator('tbody')).toContainText('1,234.500000000000000001');
  const zeroColumn=keys.indexOf('0원 근거');expect(sheet.getRows(2,items.length)!.some(r=>r.getCell(zeroColumn).value==='지급 집계 제외')).toBeTruthy();
  await page.screenshot({path:'docs/screenshots/legacy-expense-own.png',fullPage:true});
  await loginAs(context,'leader');const denied=await context.request.get(`/api/expenses/export?claim=${claim.id}&source=LEGACY_IMPORT`);expect(denied.ok()).toBeFalsy();await page.goto(`/expenses/${claim.id}`);await expect(page.getByRole('heading',{name:`${month} 과거 경비`})).toHaveCount(0);
