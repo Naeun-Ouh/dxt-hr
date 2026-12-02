@@ -4,7 +4,8 @@
       "codex/integrate-62-64": false,
       "codex/master-crud-followup": false,
       "codex/issue-67-completion": false,
-      "codex/issue67-expense-set-money": false
+      "codex/issue67-expense-set-money": false,
+      "codex/issue67-owner-completion": false
     }
   }
 }

@@ -22,7 +22,7 @@ import {CAREER_FIELDS,PROFILE_FIELDS,type CareerProfile,type CareerRecord} from 
 export type CareerPerson={id:string;name:string;title:string;company_email:string;hire_date:string;employment_status:string};
 /** careerRows: 인증된 요청의 저장 데이터를 조회해 화면에 필요한 범위로 반환한다. 조회 실패를 임의 데이터로 대체하지 않는다. 관련 변경은 #63, #35, #67 (공식 투입과 개인 Career 독립) 및 호출부 테스트와 함께 확인한다. */
 export async function careerRows<T>(table:string,columns:string,filter?:{key:string;id:string}){
- const db=await employeeClient(),rows:T[]=[];for(let offset=0;;offset+=500){let q=db.from(table).select(columns).order(table==='career_profile'?'employee_id':'id').range(offset,offset+499);if(filter)q=q.eq(filter.key,filter.id);const {data,error}=await q;if(error)throw new Error('커리어 정보를 불러오지 못했습니다.');rows.push(...data as T[]);if(data.length<500)return rows;}
+ const db=await employeeClient(),rows:T[]=[];for(let offset=0;;offset+=500){let q=db.from(table).select(columns).order(table==='career_profile'?'employee_id':'id').range(offset,offset+499);if(table==='career')q=q.is('archived_at',null);if(filter)q=q.eq(filter.key,filter.id);const {data,error}=await q;if(error)throw new Error('커리어 정보를 불러오지 못했습니다.');rows.push(...data as T[]);if(data.length<500)return rows;}
 }
 /** careerWorkspace: 인증된 요청의 저장 데이터를 조회해 화면에 필요한 범위로 반환한다. 조회 실패를 임의 데이터로 대체하지 않는다. 관련 변경은 #63, #35, #67 (공식 투입과 개인 Career 독립) 및 호출부 테스트와 함께 확인한다. */
 export async function careerWorkspace(employeeId?:string){

@@ -22,8 +22,8 @@ import {payrollKinds} from '@/lib/payroll/types';
 /** GET: HTTP 입력을 받아 서버에서 권한과 대상 범위를 검사하고 허용된 응답만 돌려준다. 관련 변경은 #67, #35 (별도 급여 권한·실제 지급 금지) 및 호출부 테스트와 함께 확인한다. */
 export async function GET(request:Request){
  const period=new URL(request.url).searchParams.get('period')||'';const rows=await payrollData(period);
- const book=new ExcelJS.Workbook(),sheet=book.addWorksheet('급여 기록');sheet.addRow(['직원 UUID','귀속월','구분','상태','원본 식별번호','총액','실지급액','지급일','적용일','포함 급여 UUID','근거','원본']);
- for(const r of currentPayroll(rows))sheet.addRow([r.employee_id,r.period,payrollKinds[r.kind],r.status,r.source_reference,r.values.gross,r.values.paid,r.values.paidDate,r.values.effectiveDate,r.included_in,r.values.reason,r.values.reference]);
- sheet.getColumn(6).numFmt=MONEY_EXCEL_FORMAT;sheet.getColumn(7).numFmt=MONEY_EXCEL_FORMAT;
+ const book=new ExcelJS.Workbook(),sheet=book.addWorksheet('급여 기록');sheet.addRow(['직원 UUID','귀속월','구분','상태','원본 식별번호','총액','실지급액','지급일','적용일','포함 급여 UUID','근거','원본','기본급','Hardship','총액 포함 상여']);
+ for(const r of currentPayroll(rows))sheet.addRow([r.employee_id,r.period,payrollKinds[r.kind],r.status,r.source_reference,r.values.gross,r.values.paid,r.values.paidDate,r.values.effectiveDate,r.included_in,r.values.reason,r.values.reference,r.values.base??null,r.values.hardship??null,r.values.bonus??null]);
+ for(const col of [6,7,13,14,15])sheet.getColumn(col).numFmt=MONEY_EXCEL_FORMAT;
  return new Response(new Uint8Array(await book.xlsx.writeBuffer()),{headers:{'Content-Type':'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet','Content-Disposition':`attachment; filename="payroll-${period}.xlsx"`,'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'}});
 }

@@ -437,3 +437,11 @@ save_expense_set은 기존 save_expense_grid를 같은 트랜잭션에서 호출
 project_contract.amount와 assignment_month.amount는 기존 canonical 숫자 문자열을 PostgreSQL numeric으로 변환한다. null·기존 소수 값·과거 revision snapshot은 보존하며 숫자 범위/소수 자릿수 제약을 유지한다. 표시 문자열은 DB에 저장하지 않는다. 경비는 기존 정수, 급여는 암호화된 JSON 안의 숫자를 유지한다. 정확한 소수 계산을 위해 애플리케이션의 계약 도메인에서는 canonical 문자열로 전달한다(API JSON 숫자 문자열에 쉼표 없음).
 
 Migration: 20261201131138_retirement_certificates.sql 이후 20261202031854_expense_set_project_money.sql. 로컬 합성 검증만 수행하며 hosted 적용 없음.
+
+## PO 잔여 구현 저장 변경
+
+신규 테이블 없음. `20261202100419_owner_policy_completion.sql`은 20261202031854 다음에 적용한다(이번 작업은 로컬 합성 검증만). payroll 권한 함수의 활성 CEO 조건을 바꾸고 기존 grant/데이터는 변경하지 않는다. 신규 계약 RPC의 KRW 정수/VAT 검사와 employee placement 전용 version RPC를 추가한다.
+
+career_profile의 education/prior_employment/certificates는 기존 text[]를 JSONB 반복 항목 배열로 보존 변환(name/detail/start/end/level). 기존 문자열 내용은 name으로 그대로 보존한다. role_tags/skill_tags 및 원본 Employee FK/버전/확인 이력은 유지한다. first_it_precision, career.date_precision은 DAY/MONTH로 기존 날짜는 DAY 보존. career.customer_name은 개인 입력, archived_at은 본인 보관. 공식 Assignment 수정/원본 Profile Import 없음. DB는 배열 크기·항목 길이·월 형식·역전·소유권·버전을 검사한다.
+
+급여 encrypted_payload 안의 선택 base/hardship/bonus는 숫자 또는 null이다. 기존 payload에 없는 구성액은 미확정으로 표시하며 총액에 중복 가산하지 않는다. 공식 투입은 기존 employee_id와 귀속월 교집합으로 조회만 한다.

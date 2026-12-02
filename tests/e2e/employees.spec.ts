@@ -31,7 +31,7 @@ test('admin creates, validates, edits and inactivates a profile without private 
  await loginAs(context,'admin');await page.goto('/admin/employees/new');
  await expect(page.getByText('민감 정보 관리')).toHaveCount(0);
  await page.getByLabel('이름',{exact:false}).first().fill('브라우저테스트');
- await page.getByLabel('회사 이메일').fill('browser@example.test');await page.getByLabel('직책',{exact:false}).fill('엔지니어');
+ await page.getByLabel('회사 이메일').fill('browser@example.test');await page.getByLabel('직책',{exact:false}).selectOption('매니저');
  await page.getByLabel('입사일').fill('2026-09-01');await page.getByLabel('생년월일',{exact:true}).fill('1991-02-03');
  await page.getByLabel('부서',{exact:true}).selectOption('20000000-0000-4000-8000-000000000001');
  await page.getByRole('checkbox',{name:'팀장',exact:true}).press('Space');
@@ -77,8 +77,8 @@ test('organizations can be created and renamed; concurrent employee forms reject
  await page.getByLabel('조직명').fill('운영팀');await page.getByRole('button',{name:'조직 저장'}).click();await expect(page.locator('.organization-tree strong').filter({hasText:'운영팀'})).toBeVisible();
  await page.screenshot({path:'docs/screenshots/phase2-organization.png',fullPage:true});
  const other=await context.newPage();await page.goto(`/admin/employees/${id}/edit`);await other.goto(`/admin/employees/${id}/edit`);
- await page.getByLabel('직책',{exact:false}).fill('시니어 개발자');await page.getByRole('button',{name:'프로필 저장'}).click();await expect(page.getByRole('status')).toHaveText('프로필이 저장되었습니다.');
- await other.getByLabel('직책',{exact:false}).fill('오래된 수정');await other.getByRole('button',{name:'프로필 저장'}).click();await expect(other.locator('.form-error[role=alert]')).toContainText('다른 사용자가 정보를 변경했습니다');await other.close();
+ await page.getByLabel('직책',{exact:false}).selectOption('팀장');await page.getByRole('button',{name:'프로필 저장'}).click();await expect(page.getByRole('status')).toHaveText('프로필이 저장되었습니다.');
+ await other.getByLabel('직책',{exact:false}).selectOption('본부장');await other.getByRole('button',{name:'프로필 저장'}).click();await expect(other.locator('.form-error[role=alert]')).toContainText('다른 사용자가 정보를 변경했습니다');await other.close();
 });
 test('server actions recheck the current role even from an already-open private page',async({page,context})=>{
  await loginAs(context,'ceo');await page.goto(`/admin/employees/${id}/private`);

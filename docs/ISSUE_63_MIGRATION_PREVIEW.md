@@ -4,7 +4,7 @@ No original Sheet1/2/3 workbook or approved 2024 profile template was supplied o
 inspected. This is an explicit **synthetic normalized format**, not an adapter for
 an unseen original. It never writes a database, creates grants, imports records,
 or contacts a service. Real migration remains blocked on original columns and
-reviewed mappings. PPTX remains deferred until the approved DXT template is provided.
+reviewed mappings. Past Profile/Career migration and PPTX Export are removed from scope by PO D07.
 
 `src/lib/project-migration/dry-run.ts` exports the exact ordered `HEADERS` contract.
 All populated cells must be literal text; formulas, cached formulas, numeric Excel
@@ -19,8 +19,7 @@ The three required worksheets are:
 - `Sheet3`: validation references only. `metric,key,expected` accepts PROJECT_ROWS,
   ASSIGNMENT_ROWS, PROFILE_ROWS (empty key), or CONTRACT_AMOUNT (currency key).
   A reference never creates a project, transaction, assignment or profile.
-- Optional `Profiles2024`: employee source key/name, first IT start and supplied
-  education/prior-employment/certificate text. Every row remains profile-review-needed.
+- Historical `Profiles2024`, if present, is excluded entirely: no candidate values, employee mapping or import plan is produced. PROFILE_ROWS reports zero. Original files are not deleted.
 
 The accompanying private Master JSON is `{employees:[{id,name,sourceKeys:[]}],
 projects:[{id,name,sourceKeys:[]}]}` using **existing** Master UUIDs and explicit source

@@ -87,7 +87,11 @@ Suggested Next.js route map.
 
 ## Issue #67 current implementation
 
-- `/admin/payroll`: 별도 PAYROLL_READ의 월별 기록/이력/Export; 저장은 READ+MANAGE.
+- `/admin/payroll`: 활성 CEO 전용 월별 기록/이력/Export·공식 Assignment 참고. 비CEO 기존 grant로 접근 불가.
 - `/api/payroll/export?period=YYYY-MM`: 동일 권한으로 월별 Excel, private/no-store.
 - `/admin/certificates`: 기존 화면에 관리자 퇴직증명서 요청 추가; 별도 퇴사자 로그인 경로 없음.
 - `/`는 My Page이며 현재 메뉴의 기준은 `src/lib/workspaces.ts`. 초기 own/team official project URL은 최신 #63 CEO-only 권한을 따른다.
+
+## PO 잔여 요구사항 반영
+
+기존 URL 유지: `/admin/employees` 목록의 소속·직책 Select, `/organization` 상위 조직/책임자, `/admin/projects/:id` 신규 KRW/VAT 확인, `/career` 반복 프로필·월별 개인 경력, `/admin/career` 기존 승인 조회·Excel. 새로운 업무 화면이나 공개 다운로드 경로는 추가하지 않습니다.

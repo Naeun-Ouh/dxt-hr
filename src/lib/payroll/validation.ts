@@ -25,7 +25,8 @@ export function validatePayroll(form:Record<string,string>){
  if(!Object.hasOwn(payrollKinds,form.kind)||!['REVIEW','VERIFIED','VOID'].includes(form.status))throw Error('종류와 검토 상태를 확인하세요.');
  if(!form.source.trim()||form.source.trim().length>100)throw Error('개인정보 없는 원본 식별번호를 입력하세요.');
  for(const k of ['included','previous'])if(form[k]&&!isUuid(form[k]))throw Error('연결 기록을 확인하세요.');
- const values:PayrollValues={gross:amount(form.gross),paid:amount(form.paid),paidDate:form.paidDate||null,effectiveDate:form.effectiveDate||null,reason:form.reason.trim(),reference:form.reference.trim()};
+ const values:PayrollValues={base:amount(form.base||''),hardship:amount(form.hardship||''),bonus:amount(form.bonus||''),gross:amount(form.gross),paid:amount(form.paid),paidDate:form.paidDate||null,effectiveDate:form.effectiveDate||null,reason:form.reason.trim(),reference:form.reference.trim()};
+ if(values.gross!==null&&[values.base,values.hardship,values.bonus].reduce<number>((total,v)=>total+(v??0),0)>values.gross)throw Error('확인된 급여 구성액 합계가 총액을 초과합니다. 원본을 확인하세요.');
  if(!values.reason||values.reason.length>1000||values.reference.length>500)throw Error('근거 사유를 1~1000자로 입력하세요.');
  for(const v of [values.paidDate,values.effectiveDate])if(v&&!date(v))throw Error('날짜를 확인하세요.');
  if((values.paid!==null)!==!!values.paidDate)throw Error('실지급액과 지급일은 함께 확인해야 합니다.');

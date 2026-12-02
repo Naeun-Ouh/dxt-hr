@@ -37,7 +37,7 @@ test('commercial nullable values, exact sums and year grouping never infer reven
  const m=month();assert.throws(()=>validateCommercial([],[m,{...m,id:randomUUID()}]));
 });
 test('official Excel roundtrip retains exact amounts, nulls and IDs; preview rejects formulas and invalid headers',async()=>{
- const c=contract({amount:'999999999999.99'}),m=month();const bytes=await commercialWorkbook([c],[m],[{id:assignmentId,label:'합성 직원 · 역할'}]);const result=await previewCommercialWorkbook(bytes,randomUUID);assert.deepEqual(result,{contracts:[c],months:[m]});
+ const c=contract({amount:'999999999999.99',version:1}),m=month();const bytes=await commercialWorkbook([c],[m],[{id:assignmentId,label:'합성 직원 · 역할'}]);const result=await previewCommercialWorkbook(bytes,randomUUID);assert.deepEqual(result,{contracts:[c],months:[m]});
  const book=new ExcelJS.Workbook();await book.xlsx.load(bytes as never);book.getWorksheet('계약')!.getCell('E2').value={formula:'1+2',result:3};await assert.rejects(previewCommercialWorkbook(Buffer.from(await book.xlsx.writeBuffer()),randomUUID),/수식/);
  book.getWorksheet('계약')!.getCell('A1').value='이름';await assert.rejects(previewCommercialWorkbook(Buffer.from(await book.xlsx.writeBuffer()),randomUUID),/열 순서/);
 });

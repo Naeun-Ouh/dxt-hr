@@ -11,7 +11,7 @@
 3. [권한표](PERMISSIONS.md): 직원/팀장/담당자/대표자가 볼 수 있는 범위를 확인합니다.
 4. 아래 2·5절의 클릭 순서로 화면 시연을 봅니다. 민감 원본 대신 TEST 자료를 사용합니다.
 5. [데이터 관계](DATA_MODEL.md): 직원·프로젝트·기간이 어떻게 연결되는지 확인합니다.
-6. [사용자 결정사항](OWNER_DECISIONS.md): 미확정 10개 묶음 중 해당 항목만 답합니다. 이미 제공한 원본은 다시 제출하지 않습니다.
+6. [사용자 결정사항](OWNER_DECISIONS.md): 확정 정책을 재질문하지 않고 운영 조건 7건만 확인합니다. 이미 제공한 원본은 다시 제출하지 않습니다.
 7. 구현 근거가 궁금할 때만 [소스 지도](SOURCE_CODE_MAP.md)와 아래 6절을 봅니다. 코드 독해는 사용자 리뷰의 선행조건이 아닙니다.
 8. 화면 확인과 결정사항 기록이 끝나면 아래 8절의 실제 환경 검증을 별도 승인합니다.
 
@@ -91,7 +91,7 @@ flowchart LR
 | [ ] | `/admin/projects` 대표자 → 프로젝트/계약/투입 → Excel | TEST 계약, 미확정 M/M 빈칸 | 자동 0/비례금액 생성 없음 | [commercial](../tests/project-commercial.test.ts), #63 |
 | [ ] | `/expenses` 직원 → 저장 → 월 첨부 → 제출 | 합성 PDF 2개 | 제출 후 지급일 창 안에서 수정, 잠금/지급 후 차단 | [Grid](../src/components/expenses/grid.tsx), #26 |
 | [ ] | `/leave` 직원 → 신청, 팀장 승인 → 관리자 취소 | 합성 재원 | 원장 차감/정확 복원; 실제 원본 없이 지급하지 않음 | [source tests](../tests/leave-sources.test.ts), #4 |
-| [ ] | `/admin/payroll?period=2026-10` 별도 급여 담당자 → 기록 추가 | TEST-10, 총액 3000000, 근거 TEST 행1, 확정 | 금액 암호화 저장; 급여 미지정 CEO/ADMIN도 차단 | [화면](../src/components/payroll/workspace.tsx), [브라우저](../tests/e2e/payroll.spec.ts), #67 |
+| [ ] | `/admin/payroll?period=2026-10` 대표자(CEO) → 기록 추가 | TEST-10, 총액 3000000, 근거 TEST 행1, 확정 | 금액 암호화 저장; CEO만 허용, 비CEO 기존 grant도 차단 | [화면](../src/components/payroll/workspace.tsx), [브라우저](../tests/e2e/payroll.spec.ts), #67 |
 | [ ] | 같은 화면 → 정정 → 이력 포함 → Export | 총액 3100000, 정정 사유 | 최신값만 합계, 이전 3000000 이력 유지; 빈 지급액은 미확인 | [규칙](../src/lib/payroll/validation.ts), [DB 테스트](../tests/payroll.test.ts), #35 |
 | [ ] | `/contracts/me` 직원 서명 → `/admin/contracts` CEO 회사 서명 | TEST 계약 | 본인 Google 신원·버전·시간 증적, 완료 PDF 불변 | [계약](../src/lib/contracts/actions.ts), [테스트](../tests/contracts.test.ts) |
 | [ ] | `/admin/offboarding` 관리자 → 확인된 퇴사일, `/admin/certificates` → 퇴직증명서 요청 | TEST 퇴사 직원, TEST 제출처 | INACTIVE와 퇴사일 확인 후 요청/승인, 당시 날짜/PDF 고정 | [퇴직 검증](../tests/retirement-certificate.test.ts), #67 |
@@ -113,7 +113,7 @@ flowchart LR
 
 - [ ] [OWNER_DECISIONS](OWNER_DECISIONS.md)의 질문만 확인했습니다.
 - [ ] Git 밖의 `DXT_HR_Migration_Review.xlsx`에서 원본값/후보/사용자 확정값을 구분했습니다.
-- [ ] 비공개 검토본의 관리 제외 대상자 제외 및 6개 프로파일 우선본, 직원 자가 수정본 보존 지시를 유지했습니다.
+- [ ] 비공개 검토본의 관리 제외 대상자 제외 및 과거 프로파일 이관 전체 제외, 직원 자가 수정본 보존 지시를 유지했습니다.
 - [ ] 원본 파일·개인정보를 PR 첨부나 Git에 넣지 않았습니다.
 
 ## 8. 실제 운영 인수
@@ -142,3 +142,13 @@ flowchart LR
 - [ ] Excel에서 금액 셀이 숫자이며 합계/정렬 가능한지, 별도 제출 Set 시트와 행별 기존 프로젝트 정보가 분리되는지 봅니다. 원본 정확값 증거 열은 원문 보존 용도입니다.
 
 증거: tests/expense-set-money.test.ts, tests/e2e/expense-set-money.spec.ts 및 기존 경비/급여/계약 브라우저 회귀. 스크린샷 업로드 금지 결정은 유지합니다.
+
+## 최종 PO 화면 리뷰 순서
+
+1. 대표자 → 직원관리 목록의 소속·직책 Select 저장. 조직관리의 상위 조직·책임자·적용일을 확인합니다. 직책은 계정 권한이 아닙니다.
+2. 프로젝트 계약 추가 → 1000000 입력 → 1,000,000 표시 → VAT 미확인 저장 거부 → VAT 확인 후 저장합니다. 기존 소수·UNKNOWN은 보존합니다.
+3. CEO 급여 → 기본급·Hardship·포함 상여·총액·실지급을 각각 확인합니다. 귀속월 공식 투입 참고는 지급 사유와 구분합니다. 비CEO의 URL/Export는 거부됩니다.
+4. 직원 Career → 학력/이전 회사/자격 추가·수정·삭제 → 월 기간 역전 거부 → 태그 추가 → 저장·재조회 → 개인 경력 보관을 확인합니다. 공식 Assignment는 바뀌지 않습니다. Excel만 출력합니다.
+5. 예전 검토 Excel의 Profile/Career 후보는 이관 승인 자료로 사용하지 않습니다. 212행 포함 모든 과거 후보를 제외하며 원본·실제 자가작성 데이터는 삭제하지 않습니다.
+
+화면 리뷰 환경은 운영과 분리된 http://localhost:3100 합성 Auth/DB입니다. 진행자가 대표/직원 세션을 준비합니다. Google 로그인·hosted Storage 검증으로 간주하지 않습니다. 서버가 종료되면 접속할 수 없으며 재시작은 기존 Playwright 설정의 로컬 서버와 합성 세션을 사용합니다. 실제 비밀 키를 넣지 않습니다.

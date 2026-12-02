@@ -295,3 +295,10 @@
 - 변경 대상: `public.expense_claim`, `public.expense_item`, `public.expense_project_options`, `public.save_expense_items`, `public.save_expense_set`, `public.expense_assignment_status`, `public.project_contract`, `public.assignment_month`, `public.save_project_commercial`
 - 원본 SHA-256: `3727fc33aea0039dedfe7486e6b03c7c8ec27c88b9ea61eacb8a85accb199d60`
 - 적용 순서: 파일명 오름차순. 기존 파일은 재작성하지 않으며 실제 적용은 승인 후 수행. 관련 권한/정책은 [DATA_MODEL](DATA_MODEL.md), [PERMISSIONS](PERMISSIONS.md) 참조.
+
+### supabase/migrations/20261202100419_owner_policy_completion.sql
+
+- 목적: 원본 보존과 데이터 이관 후보 검토. 파일명: 20261202100419_owner_policy_completion.sql
+- 변경 대상: `public.has_payroll_capability`, `public.update_employee_placement`, `public.save_project_commercial`, `public.career_entries`, `public.career_profile`, `public.career`, `public.save_career`, `public.save_career_profile`, `public.archive_own_career`, `public.confirm_career_profile`
+- 원본 SHA-256: `e3267e5465a8a5d591e875dec22ab3cfe7bd8a1e6f6348cee4eff6727b2a2eea`
+- 적용 순서: 파일명 오름차순. 기존 파일은 재작성하지 않으며 실제 적용은 승인 후 수행. 관련 권한/정책은 [DATA_MODEL](DATA_MODEL.md), [PERMISSIONS](PERMISSIONS.md) 참조.

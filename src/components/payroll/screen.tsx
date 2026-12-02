@@ -13,7 +13,7 @@
  * 별도 권한으로 보호되는 급여·상여·인상 기록: 허용된 업무 데이터로 화면과 입력을 구성한다. 화면에 숨기는 것만으로 접근을 허용하거나 차단하지 않는다.
  * 관련 정책: #67, #35 (별도 급여 권한·실제 지급 금지). 오류·예외는 호출자에게 전달하며 접근 범위를 넓혀 해결하지 않는다.
  */
-/** 별도 급여 조회 권한의 경영지원/대표자만 진입한다. 기존 직원 Master를 재사용한다. */
+/** CEO만 진입한다. 기존 직원 Master를 재사용한다. */
 import {payrollData} from '@/lib/payroll/data';
 import {requireCapability} from '@/lib/auth/access';
 import {employeeClient,type SearchParams} from '@/lib/employees/data';
@@ -22,6 +22,9 @@ import {PayrollWorkspace} from './workspace';
 /** PayrollScreen: 허용된 업무 데이터로 화면과 입력을 구성한다. 화면에 숨기는 것만으로 접근을 허용하거나 차단하지 않는다. 관련 변경은 #67, #35 (별도 급여 권한·실제 지급 금지) 및 호출부 테스트와 함께 확인한다. */
 export async function PayrollScreen({query}:{query:SearchParams}){
  const principal=await requireCapability('PAYROLL_READ');const period=typeof query.period==='string'?query.period:new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Seoul',year:'numeric',month:'2-digit'}).format(new Date()).slice(0,7);
- const rows=await payrollData(period);const db=await employeeClient();const {data,error}=await db.from('employee').select('id,name').order('name');if(error)throw Error('직원 목록 조회 실패');
- return <PayrollWorkspace rows={rows} people={data||[]} period={period} manage={can(principal,'PAYROLL_MANAGE')}/>;
+ const rows=await payrollData(period);const db=await employeeClient();const end=new Date(Date.UTC(Number(period.slice(0,4)),Number(period.slice(5,7)),0)).toISOString().slice(0,10);
+ const [employees,assignments,projects]=await Promise.all([db.from('employee').select('id,name').order('name'),db.from('project_assignment').select('id,employee_id,project_id,start_date,end_date,role,status').lte('start_date',end).gte('end_date',period+'-01'),db.from('project').select('id,name')]);
+ if(employees.error||assignments.error||projects.error)throw Error('직원·공식 투입 참고 조회 실패');
+ const references=(assignments.data||[]).map(a=>({...a,project_name:projects.data?.find(p=>p.id===a.project_id)?.name||'프로젝트'}));
+ return <PayrollWorkspace rows={rows} people={employees.data||[]} assignments={references} period={period} manage={can(principal,'PAYROLL_MANAGE')}/>;
 }

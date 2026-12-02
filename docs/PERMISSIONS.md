@@ -259,7 +259,7 @@ Organization responsibility editing retains `EMPLOYEE_MANAGE` (ADMIN/CEO); it gr
 
 ## Issue #67 — 급여 / 퇴직증명서
 
-PAYROLL_READ와 PAYROLL_MANAGE는 ADMIN/CEO에게 **별도로 명시 지정**하는 권한이다. CEO/HR Private도 자동 상속하지 않는다. 관리는 READ도 필요하며 실제 계정에 권한을 부여하는 migration은 없다. 직원/팀장/IT/경비관리자는 급여 행·암호문·Export에 접근하지 못한다. 서버 권한과 DB `has_payroll_capability`/RLS를 함께 사용한다. 급여 기록은 append-only 정정이며 금액·근거를 기존 HR 키로 암호화한다. 실제 지급 기능이 아니다.
+PAYROLL_READ/PAYROLL_MANAGE는 활성 CEO 역할에서만 부여한다. 기존 비CEO 명시 grant는 남아 있어도 UI/server/DB에서 무효다. ADMIN/HR Private/팀장/본부장/경비/IT/직원은 급여 행·암호문·Export에 접근하지 못한다. 서버 capability와 DB has_payroll_capability/RLS/RPC를 함께 검사한다. 급여 기록은 append-only 정정이며 금액·근거는 기존 HR 키로 암호화한다. 실제 권한 부여/지급은 하지 않는다.
 
 퇴직증명서는 기존 HR_CERTIFICATE_MANAGE에서만 요청·발급한다. Employee INACTIVE와 기존 offboarding의 확인된 퇴사일을 사용하며, 퇴사 계정 로그인이나 문서 Storage 접근을 확대하지 않는다. 기존 재직증명서의 자기 요청 정책은 유지한다.
 

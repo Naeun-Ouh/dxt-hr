@@ -29,7 +29,7 @@ test('all additive role combinations keep own navigation and filter every manage
    assert(w.links.length);for(const l of w.links){assert(can(p,resolveRoute(l.href.split('?')[0])!.capability));if(l.capability)assert(can(p,l.capability));}
   }
  }
- assert.deepEqual(workspacesFor(person('CEO'),'admin').map(w=>w.label),['직원관리','조직관리','휴가관리','경비관리','프로젝트관리','증명서 발급 관리','계약관리','자산관리','환경설정']);
+ assert.deepEqual(workspacesFor(person('CEO'),'admin').map(w=>w.label),['급여관리','직원관리','조직관리','휴가관리','경비관리','프로젝트관리','증명서 발급 관리','계약관리','자산관리','환경설정']);
 });
 test('specialists only see their scoped workspaces, never global HR or secrets by navigation hints',()=>{
  assert.deepEqual(workspacesFor(person('TEAM_LEADER'),'admin').map(w=>w.id),['leave-admin']);

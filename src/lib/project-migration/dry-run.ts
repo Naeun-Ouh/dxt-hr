@@ -63,6 +63,8 @@ export async function previewProjectMigration(bytes:Buffer,master:Master){
  if(book.worksheets.some(s=>!Object.hasOwn(HEADERS,s.name))||!['Sheet1','Sheet2','Sheet3'].every(n=>book.getWorksheet(n)))throw Error('NORMALIZED_SHEETS_REQUIRED');
  const sourceHash=digest(bytes),rows:Row[]=[],reference:Values[]=[];
  for(const sheet of book.worksheets){
+  // PO D07: 과거 프로필은 형식 참고용이며 이관 후보/매핑/개인정보 출력에서 모두 제외한다.
+  if(sheet.name==='Profiles2024')continue;
   const headers=HEADERS[sheet.name as keyof typeof HEADERS];if(sheet.rowCount>5001||sheet.columnCount!==headers.length||headers.some((h,i)=>text(sheet.getRow(1).getCell(i+1))!==h))throw Error('NORMALIZED_HEADERS_REQUIRED');
   for(let n=2;n<=sheet.rowCount;n++){
    const cells=headers.map((_,i)=>text(sheet.getRow(n).getCell(i+1)));if(cells.every(c=>c===null))continue;
@@ -76,7 +78,7 @@ export async function previewProjectMigration(bytes:Buffer,master:Master){
    if('currency' in values&&(!values.currency||!/^[A-Z]{3}$/.test(values.currency))){row.values.currency=null;row.reasons.push('CURRENCY_UNKNOWN_OR_INVALID');}
    if('vat' in values&&!['INCLUDED','EXCLUDED'].includes(values.vat||'')){row.values.vat=null;row.reasons.push('VAT_UNKNOWN');}
    if('month' in values&&(!values.month||!/^\d{4}-(0[1-9]|1[0-2])$/.test(values.month))){row.values.month=null;row.reasons.push('MONTH_UNKNOWN_OR_INVALID');}
-   if(sheet.name==='Profiles2024')row.reasons.push('PROFILE_2024_REVIEW_REQUIRED');
+
    rows.push(row);
   }
  }
@@ -91,5 +93,5 @@ export async function previewProjectMigration(bytes:Buffer,master:Master){
   if(ref.metric==='PROJECT_ROWS'&&!ref.key)actual=String(projectsRows.length);else if(ref.metric==='ASSIGNMENT_ROWS'&&!ref.key)actual=String(assignments.length);else if(ref.metric==='PROFILE_ROWS'&&!ref.key)actual=String(profiles.length);else if(ref.metric==='CONTRACT_AMOUNT'&&ref.key&&/^[A-Z]{3}$/.test(ref.key))actual=amounts[ref.key]??null;
   return {...ref,actual,status:duplicate?'DUPLICATE_REFERENCE':actual===null?'UNSUPPORTED_OR_UNKNOWN':actual===ref.expected?'MATCH':'MISMATCH'};
  });
- return {format:'DXT_SYNTHETIC_PROJECT_PREVIEW_V1',dryRunOnly:true,applyAvailable:false,sourceHash,masterHash:digest(JSON.stringify(master)),rows,reconciliation,summary:{projectRows:projectsRows.length,assignmentRows:assignments.length,profileRows:profiles.length,reviewRows:rows.filter(r=>r.reasons.length).length,knownContractAmountsByCurrency:amounts,unknownContractAmountRows:projectsRows.filter(r=>r.values.contract_amount===null).length},notice:'No original workbook/template has been verified. Sheet3 is validation only. No database writes, inferred amounts, default currency, dates, VAT or M/M calculations.'};
+ return {format:'DXT_SYNTHETIC_PROJECT_PREVIEW_V1',dryRunOnly:true,applyAvailable:false,sourceHash,masterHash:digest(JSON.stringify(master)),rows,reconciliation,summary:{projectRows:projectsRows.length,assignmentRows:assignments.length,profileRows:profiles.length,reviewRows:rows.filter(r=>r.reasons.length).length,knownContractAmountsByCurrency:amounts,unknownContractAmountRows:projectsRows.filter(r=>r.values.contract_amount===null).length},notice:'Past profile migration is excluded by confirmed policy. Sheet3 is validation only. No database writes, inferred amounts, default currency, dates, VAT or M/M calculations.'};
 }

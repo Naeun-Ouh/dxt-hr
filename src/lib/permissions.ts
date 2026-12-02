@@ -39,12 +39,12 @@ const operational: Capability[] = ["HR_CERTIFICATE_MANAGE","EMPLOYMENT_CONTRACT_
 const roleCapabilities: Record<Role, readonly Capability[]> = {
   EMPLOYEE: [],
   TEAM_LEADER: ["TEAM_LEAVE_APPROVE", "TEAM_LEAVE_REASON_READ"],
-  // TODO(PERMISSIONS.md): broader DIVISION_HEAD scope is unresolved; employee base only.
+  // 확정 정책: 본부장은 기존 직원 범위를 유지하며 직책만으로 권한을 확대하지 않는다.
   DIVISION_HEAD: [],
   EXPENSE_ADMIN: ["EXPENSE_MANAGE"],
   IT_ADMIN: ["ASSET_MANAGE", "WINDOWS_MANAGE", "ACCOUNT_MANAGE", "WINDOWS_KEY_REVEAL", "ACCOUNT_PASSWORD_REVEAL"],
   ADMIN: operational,
-  CEO: [...operational, "PROJECT_MANAGE", "EMPLOYMENT_CONTRACT_PRIVATE_ACCESS", "EMPLOYMENT_CONTRACT_COMPANY_SIGN", "PRIVATE_HR_ACCESS", "RESIGNATION_REASON_ACCESS", "FAMILY_EVENT_REVIEW"],
+  CEO: [...operational, "PAYROLL_READ", "PAYROLL_MANAGE", "PROJECT_MANAGE", "EMPLOYMENT_CONTRACT_PRIVATE_ACCESS", "EMPLOYMENT_CONTRACT_COMPANY_SIGN", "PRIVATE_HR_ACCESS", "RESIGNATION_REASON_ACCESS", "FAMILY_EVENT_REVIEW"],
 };
 /** capabilitiesFor: 공통 형식·설정·표현을 제공한다. 변경 시 호출 화면과 회귀 테스트의 호환성을 확인한다. 관련 변경은 #35, #67 및 docs/PERMISSIONS.md 및 호출부 테스트와 함께 확인한다. */
 export function capabilitiesFor(principal: Principal): Set<Capability> {
@@ -57,7 +57,7 @@ export function capabilitiesFor(principal: Principal): Set<Capability> {
   // CEO receives PRIVATE_HR_ACCESS by role; ADMIN requires an explicit grant.
   // The database allows at most one non-CEO ADMIN with that grant.
   if (principal.roles.some(role => role === "ADMIN" || role === "CEO")) {
-    for (const grant of principal.grants) if (EXPLICIT_CAPABILITIES.includes(grant)) capabilities.add(grant);
+    for (const grant of principal.grants) if (EXPLICIT_CAPABILITIES.includes(grant) && !["PAYROLL_READ", "PAYROLL_MANAGE"].includes(grant)) capabilities.add(grant);
   }
   if (capabilities.has("PRIVATE_HR_ACCESS")) capabilities.add("EMPLOYMENT_CONTRACT_PRIVATE_ACCESS");
   return capabilities;
